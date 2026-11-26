@@ -15,6 +15,11 @@ command = ["~/.local/bin/kuterlapa-speech"]
 # the voice protocol. An empty list disables the voice.
 command = ["~/.local/bin/kuterlapa-voice"]
 
+[controller]
+# Lock the controller after this many seconds without a button press or
+# a stick move, so that carrying or bumping it does nothing; 0: never.
+lock_after = 300
+
 [hooks]
 # Programs to run when Kuterlapa starts or stops listening, thinking or
 # speaking, and when the user asks for silence (voice-stop). Each runs with

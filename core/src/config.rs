@@ -17,6 +17,10 @@
 //!   # The embedding provider, for search by meaning. Empty disables it.
 //!   command = ["~/.local/bin/kuterlapa-embed"]
 //!
+//!   [controller]
+//!   # Lock the controller after this many seconds without use; 0: never.
+//!   lock_after = 300
+//!
 //!   [hooks]
 //!   # Programs to run when Kuterlapa starts or stops listening, thinking
 //!   # or speaking (see hooks.rs). Empty: none.
@@ -35,6 +39,22 @@ pub struct Config {
     pub voice: Voice,
     pub embed: Embed,
     pub hooks: Hooks,
+    pub controller: Controller,
+}
+
+/// The game controller.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Controller {
+    /// Lock the controller after this many seconds without a button press
+    /// or a stick move. 0 never locks it.
+    pub lock_after: u64,
+}
+
+impl Default for Controller {
+    fn default() -> Self {
+        Controller { lock_after: 300 }
+    }
 }
 
 /// The embedding provider, for search by meaning. Empty disables it.

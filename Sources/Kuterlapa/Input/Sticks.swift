@@ -44,9 +44,19 @@ final class Sticks {
         apply(right, gamepad.rightStick)
     }
 
+    /// When the core last heard that a stick moved.
+    private var reported = Date.distantPast
+
     private func apply(_ role: String, _ stick: CGPoint) {
         let v = CGPoint(x: shape(stick.x), y: shape(stick.y))
         guard v != .zero else { return }
+        // The core locks an idle controller; moving a stick is use too.
+        if !role.isEmpty, Date().timeIntervalSince(reported) > 10 {
+            reported = Date()
+            DispatchQueue.global(qos: .utility).async {
+                _ = SocketClient.request(Paths.coreSocket.path, "active")
+            }
+        }
         let frame: CGFloat = 1.0 / 60
         switch role {
         case "mouse":

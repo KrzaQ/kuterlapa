@@ -34,6 +34,11 @@ struct State {
     /// The controller is locked: only the lock action works, and the
     /// sticks do nothing, so it can be carried or bumped.
     locked: std::sync::atomic::AtomicBool,
+    /// The last button press or stick move, to lock an idle controller.
+    last_used: Mutex<std::time::Instant>,
+    /// When a locked controller last said so, so that a burst of presses
+    /// shows one notice.
+    locked_notice: Mutex<Option<std::time::Instant>>,
 }
 
 pub fn run(config: Config) -> Result<()> {
@@ -56,6 +61,8 @@ pub fn run(config: Config) -> Result<()> {
         gestures: OnceLock::new(),
         help: Mutex::new(None),
         locked: std::sync::atomic::AtomicBool::new(false),
+        last_used: Mutex::new(std::time::Instant::now()),
+        locked_notice: Mutex::new(None),
     });
     let for_gestures = Arc::clone(&state);
     let _ = state.gestures.set(Recognizer::new(move |button, gesture| {
@@ -67,6 +74,7 @@ pub fn run(config: Config) -> Result<()> {
     }));
     state.mapping.lock().unwrap().reload_if_changed();
     send_sticks(&state);
+    lock_when_idle(&state, config.controller.lock_after);
     // The overlay keeps the size the user asked for (computer_zoom).
     shell::send(&format!("overlay-scale {}", crate::computer::overlay_scale()));
     socket::serve(&paths::core_socket(), move |line| handle(&state, line))
@@ -123,7 +131,15 @@ fn handle(state: &Arc<State>, line: &str) -> String {
         // A whole press, without gestures (the CLI uses it: `kuterlapa
         // press A`, or "kuterlapa press X double").
         "button" => act(state, argument),
+        // The app's sticks moved: the controller is in use.
+        "active" => {
+            *state.last_used.lock().unwrap() = std::time::Instant::now();
+            "ok".into()
+        }
         "press" | "release" => {
+            if verb == "press" {
+                *state.last_used.lock().unwrap() = std::time::Instant::now();
+            }
             let (has, changed) = {
                 let mut mapping = state.mapping.lock().unwrap();
                 let changed = mapping.reload_if_changed();
@@ -243,14 +259,25 @@ fn forget_dictation(state: &State) {
 /// Runs the action for a key such as "X" or "X double".
 fn act(state: &Arc<State>, button: &str) -> String {
     let action = state.mapping.lock().unwrap().action(button);
+    // Locked: any button but the lock says so, mapped or not.
+    if state.locked.load(std::sync::atomic::Ordering::Relaxed) && action != Some(Action::Lock) {
+        eprintln!("{button}: locked");
+        // Say why nothing happens, once for a burst of presses.
+        let mut last = state.locked_notice.lock().unwrap();
+        if last.is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(3)) {
+            *last = Some(std::time::Instant::now());
+            shell::toast(
+                crate::ui::tr("Pad jest zablokowany · przytrzymaj Share, żeby odblokować", "The controller is locked · hold Share to unlock"),
+                "lock.fill",
+                2.5,
+            );
+        }
+        return "ok".into();
+    }
     let Some(action) = action else {
         eprintln!("{button}: no mapping");
         return "ok".into();
     };
-    if state.locked.load(std::sync::atomic::Ordering::Relaxed) && action != Action::Lock {
-        eprintln!("{button}: locked");
-        return "ok".into();
-    }
     eprintln!("{button}: {action:?}");
     // A recording is about to start: with automatic sessions, the window in
     // front picks the session first, so the right context and dictionary
@@ -294,18 +321,7 @@ fn act(state: &Arc<State>, button: &str) -> String {
         }
         Action::Lock => {
             let locked = !state.locked.load(std::sync::atomic::Ordering::Relaxed);
-            state.locked.store(locked, std::sync::atomic::Ordering::Relaxed);
-            send_sticks(state);
-            eprintln!("controller {}", if locked { "locked" } else { "unlocked" });
-            if locked {
-                shell::toast(
-                    crate::ui::tr("Pad zablokowany · przytrzymaj Share, żeby odblokować", "Controller locked · hold Share to unlock"),
-                    "lock.fill",
-                    3.0,
-                );
-            } else {
-                shell::toast(crate::ui::tr("Pad odblokowany", "Controller unlocked"), "lock.open.fill", 2.0);
-            }
+            set_locked(state, locked, None);
             "ok".into()
         }
         Action::Mode => {
@@ -606,4 +622,45 @@ fn mode_note(mode: crate::mapping::Mode, app: Option<&str>) -> String {
         .into(),
         (Mode::Options, _) => tr("Tryb: opcje", "Mode: options").into(),
     }
+}
+
+/// Locks or unlocks the controller and says so. `idle`: it locked itself
+/// after this many minutes without use.
+fn set_locked(state: &State, locked: bool, idle: Option<u64>) {
+    use crate::ui::{polish, tr};
+    state.locked.store(locked, std::sync::atomic::Ordering::Relaxed);
+    send_sticks(state);
+    eprintln!("controller {}", if locked { "locked" } else { "unlocked" });
+    if !locked {
+        shell::toast(tr("Pad odblokowany", "Controller unlocked"), "lock.open.fill", 2.0);
+        return;
+    }
+    let text = match idle {
+        Some(minutes) if polish() => format!("Pad zablokował się po {minutes} min bez użycia · przytrzymaj Share, żeby odblokować"),
+        Some(minutes) => format!("The controller locked itself after {minutes} min unused · hold Share to unlock"),
+        None => tr("Pad zablokowany · przytrzymaj Share, żeby odblokować", "Controller locked · hold Share to unlock").into(),
+    };
+    shell::toast(&text, "lock.fill", 3.0);
+}
+
+/// Locks the controller after `seconds` without a press or a stick move,
+/// so that carrying it or bumping it later does nothing; 0 never does.
+/// Not while speech is recording: a dictation can run long without a
+/// press, and its stop button must keep working.
+fn lock_when_idle(state: &Arc<State>, seconds: u64) {
+    if seconds == 0 {
+        return;
+    }
+    let state = Arc::clone(state);
+    thread::spawn(move || loop {
+        thread::sleep(std::time::Duration::from_secs(5));
+        if state.locked.load(std::sync::atomic::Ordering::Relaxed) {
+            continue;
+        }
+        let idle = state.last_used.lock().unwrap().elapsed();
+        if idle.as_secs() < seconds || speech::send("status") == "recording" {
+            continue;
+        }
+        set_locked(&state, true, Some(seconds.div_ceil(60)));
+    });
 }
