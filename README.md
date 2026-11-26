@@ -115,7 +115,12 @@ All in `~/.config/kuterlapa/`:
   [today|week|month|all]` prints them.
 - `mapping.json`: button → action. A button can also have a double press
   (`"X double"`) and a hold (`"Y hold"`); only buttons that have them wait
-  to tell the gestures apart. `"LeftStick"` and `"RightStick"` take
+  to tell the gestures apart. `"modes"` holds layers that change some
+  buttons: one per application (`"apps"`: bundle ids, such as
+  `com.googlecode.iterm2`), and `"options"`. The `"mode"` action (L in the
+  example) goes from the general mode to the layer of the application in
+  front, then to the options, and back; the overlay says which mode is on,
+  and the help shows the buttons of the current mode. `"LeftStick"` and `"RightStick"` take
   `"scroll"`, `"scroll-inverted"` or `"mouse"`. Use `"scroll-inverted"`
   when a tool such as Scroll Reverser flips mouse wheel events: it takes
   the stick for a mouse. An action is `"dictate"`, `"draft"`,
@@ -127,7 +132,7 @@ All in `~/.config/kuterlapa/`:
   another one, kept until changed),
   `"narrator-voice"` (choose the narrator's voice from the clips in
   `voices`),
-  `"previous-profile"`, `"click"`, `"double-click"`, `"right-click"`, a key combination
+  `"previous-profile"`, `"mode"`, `"click"`, `"double-click"`, `"right-click"`, a key combination
   (`"Return"`, `"ctrl+Left"`), `"speech:toggle"`, `"erase-dictation|Escape"`
   (erase the text of the last dictation; during a dictation, only end it;
   otherwise press Escape),

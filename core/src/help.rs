@@ -89,9 +89,18 @@ pub fn overlay(mapping: &mut Mapping) -> Value {
             json!({ "title": tr(pl, en), "rows": items })
         })
         .collect();
+    // The buttons as they work now: in another mode, its layer changes some.
+    let title = match (mapping.mode(), mapping.app_layer()) {
+        (crate::mapping::Mode::General, _) => tr("Pomoc · przyciski pada", "Help · controller buttons").to_string(),
+        (crate::mapping::Mode::Options, _) => tr("Pomoc · przyciski pada · tryb: opcje", "Help · controller buttons · mode: options").to_string(),
+        (crate::mapping::Mode::App, Some(name)) => {
+            format!("{} · {name}", tr("Pomoc · przyciski pada · tryb: aplikacja", "Help · controller buttons · mode: application"))
+        }
+        (crate::mapping::Mode::App, None) => tr("Pomoc · przyciski pada · tryb: aplikacja", "Help · controller buttons · mode: application").to_string(),
+    };
     json!({
         "visible": true,
-        "title": tr("Pomoc · przyciski pada", "Help · controller buttons"),
+        "title": title,
         "help": groups,
         "hint": tr(
             "B: zamknij · zamyka się sama po 30 s · ×2: naciśnij dwa razy · długo: przytrzymaj",
@@ -304,6 +313,15 @@ fn describe(action: &Action) -> (Group, String, String) {
             tr(
                 "odpowiedz na pytanie Claude Code z bieżącej karty iTerma",
                 "answer the Claude Code question in the current iTerm tab",
+            )
+            .into(),
+        ),
+        Action::Mode => (
+            Model,
+            tr("tryb", "mode"),
+            tr(
+                "następny tryb pada: ogólny → aplikacja (przyciski okna na wierzchu) → opcje",
+                "next controller mode: general → application (the buttons of the window in front) → options",
             )
             .into(),
         ),

@@ -4,7 +4,7 @@
   "Y": "chat",
   "A": "finish-dictation|Return",
   "B": "erase-dictation|Escape",
-  "L": "next-profile",
+  "L": "mode",
   "R3": "click",
   "R3 hold": "double-click",
   "Up": "PageUp",
@@ -15,8 +15,6 @@
   "RightStick": "mouse",
   "Y double": "command",
   "Y hold": "voice-toggle",
-  "ZR": "recall",
-  "ZL": "previous-profile",
   "+": "new-conversation",
   "-": "voice-stop",
   "- hold": "microphone",
@@ -26,5 +24,27 @@
   "+ double": "help",
   "Share double": "help",
   "+ hold": "sessions",
-  "Share": "view"
+  "Share": "view",
+  "modes": {
+    "iTerm": {
+      "apps": [
+        "com.googlecode.iterm2"
+      ],
+      "Left": "cmd+shift+[",
+      "Right": "cmd+shift+]"
+    },
+    "Chrome": {
+      "apps": [
+        "com.google.Chrome"
+      ],
+      "Left": "ctrl+shift+Tab",
+      "Right": "ctrl+Tab"
+    },
+    "options": {
+      "Left": "previous-profile",
+      "Right": "next-profile",
+      "Up": "recall",
+      "Down": "usage"
+    }
+  }
 }

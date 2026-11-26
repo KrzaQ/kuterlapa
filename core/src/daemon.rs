@@ -118,6 +118,10 @@ fn handle(state: &Arc<State>, line: &str) -> String {
             let (has, changed) = {
                 let mut mapping = state.mapping.lock().unwrap();
                 let changed = mapping.reload_if_changed();
+                // The application mode follows the window in front.
+                if verb == "press" && mapping.mode() == crate::mapping::Mode::App {
+                    mapping.set_front(&shell::frontmost());
+                }
                 (mapping.has(argument), changed)
             };
             if changed {
@@ -273,6 +277,19 @@ fn act(state: &Arc<State>, button: &str) -> String {
                 let overlay = help::overlay(&mut state.mapping.lock().unwrap());
                 show_panel(state, &overlay);
             }
+            "ok".into()
+        }
+        Action::Mode => {
+            let note = {
+                let mut mapping = state.mapping.lock().unwrap();
+                let mode = mapping.next_mode();
+                if mode == crate::mapping::Mode::App {
+                    mapping.set_front(&shell::frontmost());
+                }
+                mode_note(mode, mapping.app_layer())
+            };
+            eprintln!("mode: {note}");
+            state.chat.note(&note);
             "ok".into()
         }
         Action::NarratorVoice => {
@@ -537,5 +554,27 @@ fn run_command(command: &str) {
     let result = Command::new("/bin/sh").arg("-c").arg(command).stdin(Stdio::null()).spawn();
     if let Err(e) = result {
         eprintln!("cannot run {command:?}: {e}");
+    }
+}
+
+/// The note for the overlay when the mode changes.
+fn mode_note(mode: crate::mapping::Mode, app: Option<&str>) -> String {
+    use crate::mapping::Mode;
+    use crate::ui::{polish, tr};
+    match (mode, app) {
+        (Mode::General, _) => tr("Tryb: ogólny", "Mode: general").into(),
+        (Mode::App, Some(name)) => {
+            if polish() {
+                format!("Tryb: aplikacja · {name}")
+            } else {
+                format!("Mode: application · {name}")
+            }
+        }
+        (Mode::App, None) => tr(
+            "Tryb: aplikacja · ta aplikacja nie ma własnych przycisków",
+            "Mode: application · this application has no buttons of its own",
+        )
+        .into(),
+        (Mode::Options, _) => tr("Tryb: opcje", "Mode: options").into(),
     }
 }
