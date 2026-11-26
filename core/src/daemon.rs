@@ -297,11 +297,15 @@ fn act(state: &Arc<State>, button: &str) -> String {
             state.locked.store(locked, std::sync::atomic::Ordering::Relaxed);
             send_sticks(state);
             eprintln!("controller {}", if locked { "locked" } else { "unlocked" });
-            state.chat.note(if locked {
-                crate::ui::tr("Pad zablokowany · przytrzymaj Share, żeby odblokować", "Controller locked · hold Share to unlock")
+            if locked {
+                shell::toast(
+                    crate::ui::tr("Pad zablokowany · przytrzymaj Share, żeby odblokować", "Controller locked · hold Share to unlock"),
+                    "lock.fill",
+                    3.0,
+                );
             } else {
-                crate::ui::tr("Pad odblokowany", "Controller unlocked")
-            });
+                shell::toast(crate::ui::tr("Pad odblokowany", "Controller unlocked"), "lock.open.fill", 2.0);
+            }
             "ok".into()
         }
         Action::Mode => {
@@ -314,7 +318,7 @@ fn act(state: &Arc<State>, button: &str) -> String {
                 mode_note(mode, mapping.app_layer())
             };
             eprintln!("mode: {note}");
-            state.chat.note(&note);
+            shell::toast(&note, "gamecontroller.fill", 2.0);
             "ok".into()
         }
         Action::NarratorVoice => {
@@ -322,7 +326,7 @@ fn act(state: &Arc<State>, button: &str) -> String {
             in_background(state, |state| {
                 let note = voice::choose_in_overlay(|| state.chat.refresh());
                 if !note.is_empty() {
-                    state.chat.note(&note);
+                    shell::toast(&note, "speaker.wave.2.fill", 2.5);
                 }
             });
             "ok".into()
@@ -332,7 +336,7 @@ fn act(state: &Arc<State>, button: &str) -> String {
             in_background(state, |state| {
                 let note = crate::microphone::choose(|| state.chat.refresh());
                 if !note.is_empty() {
-                    state.chat.note(&note);
+                    shell::toast(&note, "mic.fill", 2.5);
                 }
             });
             "ok".into()

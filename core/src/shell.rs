@@ -29,6 +29,15 @@ pub fn overlay(state: &serde_json::Value) -> String {
     send(&format!("overlay {state}"))
 }
 
+/// A short notice apart from the overlay, for a few seconds: a mode, the
+/// lock, a profile. `symbol` names an SF Symbol on macOS; empty for none.
+pub fn toast(text: &str, symbol: &str, seconds: f64) {
+    let answer = send(&format!("toast {}", serde_json::json!({ "text": text, "symbol": symbol, "seconds": seconds })));
+    if answer != "ok" {
+        eprintln!("toast: {answer}");
+    }
+}
+
 /// The identifier of the application in front (a bundle id on macOS).
 pub fn frontmost() -> String {
     let answer = send("frontmost");

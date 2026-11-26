@@ -8,6 +8,8 @@ import AppKit
 ///   erase <n>      press Backspace n times
 ///   overlay <json> show the overlay with this state, or hide it
 ///   overlay-scale <f> the size of the overlay and its text (1 is normal)
+///   toast <json>   a short notice apart from the overlay:
+///                  {"text": "...", "symbol": "lock.fill", "seconds": 2}
 ///   view <json>    show the large chat view with this state, or hide it
 ///   view-scroll <how>  scroll it: page-up, page-down, top, bottom, or pixels
 ///   view-work <json>   what the model does right now, below the last
@@ -43,6 +45,7 @@ import AppKit
 enum ShellCommands {
     /// Set by the app delegate once they exist.
     static var overlay: OverlayPanel?
+    static var toast: Toast?
     static var sticks: Sticks?
     static var chatView: ChatView?
 
@@ -57,6 +60,13 @@ enum ShellCommands {
             return NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
         case "window":
             return frontWindow()
+        case "toast":
+            guard let data = argument.data(using: .utf8),
+                  let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let text = state["text"] as? String
+            else { return "error: bad toast" }
+            toast?.show(text, symbol: state["symbol"] as? String ?? "", seconds: state["seconds"] as? Double ?? 2)
+            return "ok"
         case "overlay":
             guard let data = argument.data(using: .utf8),
                   let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any]

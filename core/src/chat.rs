@@ -27,7 +27,6 @@ use crate::store::{Message, Store};
 use crate::{engines, paths, shell, speech, voice};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::{Duration, Instant};
 
 const THREAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -424,7 +423,7 @@ impl Chat {
                 s.error = None;
                 drop(s);
                 voice::send("stop");
-                self.flash(crate::ui::tr("Nowe polecenie", "New command"));
+                self.flash(crate::ui::tr("Nowe polecenie", "New command"), "plus.bubble.fill");
                 return;
             }
         }
@@ -445,7 +444,7 @@ impl Chat {
             s.thread = None;
             s.mode = Mode::Conversation;
         }
-        self.flash(crate::ui::tr("Nowa rozmowa", "New conversation"));
+        self.flash(crate::ui::tr("Nowa rozmowa", "New conversation"), "plus.bubble.fill");
     }
 
     pub fn toggle_voice(self: &Arc<Self>) {
@@ -462,7 +461,7 @@ impl Chat {
             VoiceMode::Off => crate::ui::tr("Lektor: wyłączony", "Narrator: off"),
             VoiceMode::Read => crate::ui::tr("Lektor: czyta całe odpowiedzi", "Narrator: reads whole answers"),
             VoiceMode::Talk => crate::ui::tr("Lektor: rozmowa (krótkie odpowiedzi)", "Narrator: talk (short answers)"),
-        });
+        }, if mode == VoiceMode::Off { "speaker.slash.fill" } else { "speaker.wave.2.fill" });
     }
 
     /// The window in front picked another session. The note stays longer
@@ -473,41 +472,27 @@ impl Chat {
         } else {
             format!("Session: {old} → {new} (from the window) · to undo: “go back to the previous session”")
         };
-        self.flash_for(&note, Duration::from_secs(5));
+        shell::toast(&note, "rectangle.stack.fill", 5.0);
     }
 
     pub fn profile_changed(self: &Arc<Self>, name: &str) {
         if crate::ui::polish() {
-            self.flash(&format!("Profil: {name}"));
+            self.flash(&format!("Profil: {name}"), "cpu.fill");
         } else {
-            self.flash(&format!("Profile: {name}"));
+            self.flash(&format!("Profile: {name}"), "cpu.fill");
         }
     }
 
     /// A note for a few seconds, from a tool ("note <text>" on core.sock).
     pub fn note(self: &Arc<Self>, text: &str) {
-        self.flash_for(text, Duration::from_secs(4));
+        shell::toast(text, "info.circle.fill", 4.0);
     }
 
-    /// A note for two seconds, above the answer if one is shown.
-    fn flash(self: &Arc<Self>, note: &str) {
-        self.flash_for(note, Duration::from_secs(2));
-    }
-
-    fn flash_for(self: &Arc<Self>, note: &str, time: Duration) {
-        let note = note.to_string();
-        self.state.lock().unwrap().note = Some(note.clone());
-        self.show();
-        let me = Arc::clone(self);
-        thread::spawn(move || {
-            thread::sleep(time);
-            let mut s = me.state.lock().unwrap();
-            if s.note.as_deref() == Some(note.as_str()) {
-                s.note = None;
-                drop(s);
-                me.show();
-            }
-        });
+    /// A short notice apart from the conversation: it used to show in the
+    /// conversation's own overlay, where it covered answers and looked like
+    /// one.
+    fn flash(self: &Arc<Self>, note: &str, symbol: &str) {
+        shell::toast(note, symbol, 2.0);
     }
 
     /// The speech provider heard a pause: the message sends itself in
