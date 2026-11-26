@@ -116,6 +116,12 @@ final class OverlayPanel {
 
     /// The panel's place on screen in points, from the top left corner of
     /// the main display: "x,y,width,height", for screenshots of that area.
+    /// Where the overlay is while it shows, so that a toast can stand below
+    /// it; nil while it is hidden.
+    var shownFrame: NSRect? {
+        panel.isVisible ? panel.frame : nil
+    }
+
     var place: String {
         let f = panel.frame
         let top = (NSScreen.screens.first?.frame.height ?? 0) - f.maxY

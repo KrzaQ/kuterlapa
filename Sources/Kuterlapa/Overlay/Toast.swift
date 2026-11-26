@@ -1,9 +1,10 @@
 import AppKit
 
 /// A short notice apart from the overlay: the mode, the lock, the profile.
-/// A small dark pill at the bottom of the screen, like the system's volume
-/// notice, so that it never covers or mixes with a conversation. It fades
-/// out by itself.
+/// A small dark pill in the top right corner, where Kuterlapa's overlay
+/// shows too, so that all of Kuterlapa is in one place; below the overlay
+/// while that shows, so that it never covers a conversation. It fades out
+/// by itself.
 final class Toast {
     private let panel: NSPanel
     private let icon = NSImageView()
@@ -62,7 +63,9 @@ final class Toast {
             let width = min(max(size.width, 160), 900)
             // The screen the user looks at: the one with the window in front.
             let screen = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
-            panel.setFrame(NSRect(x: screen.midX - width / 2, y: screen.minY + screen.height * 0.12,
+            let margin: CGFloat = 12
+            let top = ShellCommands.overlay?.shownFrame.map { $0.minY - margin } ?? screen.maxY - margin
+            panel.setFrame(NSRect(x: screen.maxX - width - margin, y: max(top - size.height, screen.minY + margin),
                                   width: width, height: size.height), display: true)
             panel.alphaValue = 1
             panel.orderFrontRegardless()
