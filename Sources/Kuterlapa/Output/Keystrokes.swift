@@ -76,13 +76,38 @@ enum Keystrokes {
         return AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
+    /// The modifier keys, in the order a hand presses them.
+    private static let modifierKeys: [(CGEventFlags, CGKeyCode)] = [
+        (.maskControl, 0x3B), (.maskAlternate, 0x3A), (.maskShift, 0x38), (.maskCommand, 0x37),
+    ]
+
+    /// Presses a combination as a keyboard does: each modifier down, the
+    /// key down and up, the modifiers up. A key event that only carried
+    /// the modifiers as flags left them down in the system's state, so
+    /// that after cmd+shift+[ every typed letter reached the application
+    /// as a shortcut, and dictation into iTerm typed nothing.
     static func press(_ combo: KeyCombo) {
         let source = CGEventSource(stateID: .hidSystemState)
-        for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: combo.code, keyDown: down)
-            event?.flags = combo.flags
-            event?.post(tap: .cghidEventTap)
+        let modifiers = modifierKeys.filter { combo.flags.contains($0.0) }
+        var held: CGEventFlags = []
+        for (flag, code) in modifiers {
+            held.insert(flag)
+            post(source, code, down: true, flags: held)
         }
+        // The function and keypad flags belong to the key itself (arrows).
+        let keyFlags = held.union(combo.flags.intersection([.maskSecondaryFn, .maskNumericPad]))
+        post(source, combo.code, down: true, flags: keyFlags)
+        post(source, combo.code, down: false, flags: keyFlags)
+        for (flag, code) in modifiers.reversed() {
+            held.remove(flag)
+            post(source, code, down: false, flags: held)
+        }
+    }
+
+    private static func post(_ source: CGEventSource?, _ code: CGKeyCode, down: Bool, flags: CGEventFlags) {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
     }
 
     /// Types text as Unicode, so it does not depend on the keyboard layout.
@@ -95,6 +120,9 @@ enum Keystrokes {
             var chunk = Array(units[start..<min(start + 20, units.count)])
             for down in [true, false] {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+                // No modifiers, whatever the system thinks is held: text
+                // with cmd on it would be a shortcut.
+                event?.flags = []
                 event?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
                 event?.post(tap: .cghidEventTap)
             }
