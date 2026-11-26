@@ -316,6 +316,15 @@ fn describe(action: &Action) -> (Group, String, String) {
             )
             .into(),
         ),
+        Action::Lock => (
+            Model,
+            tr("blokada pada", "lock the controller"),
+            tr(
+                "zablokuj pad, żeby przypadkowe naciśnięcia nic nie robiły; to samo odblokowuje",
+                "lock the controller, so that accidental presses do nothing; the same unlocks it",
+            )
+            .into(),
+        ),
         Action::Mode => (
             Model,
             tr("tryb", "mode"),

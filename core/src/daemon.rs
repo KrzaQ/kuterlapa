@@ -31,6 +31,9 @@ struct State {
     /// While the help shows: its number, so an old timer does not hide a
     /// newer help.
     help: Mutex<Option<u64>>,
+    /// The controller is locked: only the lock action works, and the
+    /// sticks do nothing, so it can be carried or bumped.
+    locked: std::sync::atomic::AtomicBool,
 }
 
 pub fn run(config: Config) -> Result<()> {
@@ -52,6 +55,7 @@ pub fn run(config: Config) -> Result<()> {
         profiles,
         gestures: OnceLock::new(),
         help: Mutex::new(None),
+        locked: std::sync::atomic::AtomicBool::new(false),
     });
     let for_gestures = Arc::clone(&state);
     let _ = state.gestures.set(Recognizer::new(move |button, gesture| {
@@ -71,7 +75,12 @@ pub fn run(config: Config) -> Result<()> {
 /// Tell the platform shell what the analog sticks do. The shell moves the
 /// pointer and scrolls by itself: it has to update many times a second.
 fn send_sticks(state: &State) {
-    let sticks = state.mapping.lock().unwrap().sticks().clone();
+    // Locked: no roles, so the sticks move nothing.
+    let sticks = if state.locked.load(std::sync::atomic::Ordering::Relaxed) {
+        Default::default()
+    } else {
+        state.mapping.lock().unwrap().sticks().clone()
+    };
     let answer = shell::send(&format!("sticks {}", json!(sticks)));
     if answer != "ok" {
         eprintln!("sticks: {answer}");
@@ -238,6 +247,10 @@ fn act(state: &Arc<State>, button: &str) -> String {
         eprintln!("{button}: no mapping");
         return "ok".into();
     };
+    if state.locked.load(std::sync::atomic::Ordering::Relaxed) && action != Action::Lock {
+        eprintln!("{button}: locked");
+        return "ok".into();
+    }
     eprintln!("{button}: {action:?}");
     // A recording is about to start: with automatic sessions, the window in
     // front picks the session first, so the right context and dictionary
@@ -277,6 +290,18 @@ fn act(state: &Arc<State>, button: &str) -> String {
                 let overlay = help::overlay(&mut state.mapping.lock().unwrap());
                 show_panel(state, &overlay);
             }
+            "ok".into()
+        }
+        Action::Lock => {
+            let locked = !state.locked.load(std::sync::atomic::Ordering::Relaxed);
+            state.locked.store(locked, std::sync::atomic::Ordering::Relaxed);
+            send_sticks(state);
+            eprintln!("controller {}", if locked { "locked" } else { "unlocked" });
+            state.chat.note(if locked {
+                crate::ui::tr("Pad zablokowany · przytrzymaj Share, żeby odblokować", "Controller locked · hold Share to unlock")
+            } else {
+                crate::ui::tr("Pad odblokowany", "Controller unlocked")
+            });
             "ok".into()
         }
         Action::Mode => {

@@ -23,6 +23,7 @@
   "R hold": "right-click",
   "+ double": "help",
   "Share double": "help",
+  "Share hold": "lock",
   "+ hold": "sessions",
   "Share": "view",
   "modes": {

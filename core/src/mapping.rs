@@ -76,6 +76,8 @@ pub enum Action {
     View,
     /// Go to the next mode: general, application, options.
     Mode,
+    /// Lock the controller, or unlock it: while locked, only this works.
+    Lock,
     /// Choose the microphone: the system's default input, or another.
     Microphone,
     /// Choose the narrator's voice.
@@ -98,6 +100,7 @@ impl Action {
             "claude-ask" => return Some(Action::ClaudeAsk),
             "view" => return Some(Action::View),
             "mode" => return Some(Action::Mode),
+            "lock" => return Some(Action::Lock),
             "microphone" => return Some(Action::Microphone),
             "narrator-voice" => return Some(Action::NarratorVoice),
             _ => {}
@@ -226,8 +229,8 @@ impl Mapping {
         let key = key.to_lowercase();
         // The mode button always switches modes, so no layer can trap the
         // user in it.
-        if self.actions.get(&key) == Some(&Action::Mode) {
-            return Some(Action::Mode);
+        if let Some(always @ (Action::Mode | Action::Lock)) = self.actions.get(&key) {
+            return Some(always.clone());
         }
         self.layer().and_then(|l| l.get(&key)).or_else(|| self.actions.get(&key)).cloned()
     }

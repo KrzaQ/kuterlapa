@@ -132,7 +132,7 @@ All in `~/.config/kuterlapa/`:
   another one, kept until changed),
   `"narrator-voice"` (choose the narrator's voice from the clips in
   `voices`),
-  `"previous-profile"`, `"mode"`, `"click"`, `"double-click"`, `"right-click"`, a key combination
+  `"previous-profile"`, `"mode"`, `"lock"` (lock the controller: only this action works and the sticks move nothing, until it runs again; Share hold in the example), `"click"`, `"double-click"`, `"right-click"`, a key combination
   (`"Return"`, `"ctrl+Left"`), `"speech:toggle"`, `"erase-dictation|Escape"`
   (erase the text of the last dictation; during a dictation, only end it;
   otherwise press Escape),
