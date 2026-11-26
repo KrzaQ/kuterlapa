@@ -47,6 +47,9 @@ enum Mouse {
             for type in [down, up] {
                 let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: at,
                                     mouseButton: button)
+                // No modifiers: a ctrl that the system wrongly thought held
+                // turned left clicks into right clicks.
+                event?.flags = []
                 event?.setIntegerValueField(.mouseEventClickState, value: Int64(n))
                 event?.setIntegerValueField(.mouseEventNumber, value: clickNumber)
                 event?.setDoubleValueField(.mouseEventPressure, value: type == down ? 1.0 : 0.0)
