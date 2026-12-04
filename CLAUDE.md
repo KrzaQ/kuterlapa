@@ -24,6 +24,10 @@ Expect the author's messages to come from dictation, with words misheard.
 - `Sources/Kuterlapa/`: the macOS shell (Swift, one target), grouped by
   role: `Input/` (controller), `Output/` (keys and text), `Control/` (Unix
   sockets), `App/` (start-up, core process, menu bar), `Support/`.
+- `windows/Kuterlapa/`: the Windows shell (C#, .NET 10, WinForms), with
+  the same folders as the macOS shell. SDL 3 reads the controller.
+  The core goes in a `core\` folder next to `Kuterlapa.exe`: Windows
+  ignores case in file names.
 - `speech/`: the speech provider `kuterlapa-speech` (Python, uv). Whisper
   is one provider, not part of the core. Inside it, only
   `backends/` depends on the system (`mlx`, `faster-whisper`); keep the
@@ -49,7 +53,7 @@ Expect the author's messages to come from dictation, with words misheard.
 - Comments explain why, not what.
 - Commits:
   - subject in imperative mood, under about 70 characters, with a module
-    prefix: `core:`, `macos:`, `speech:`, `build:`, `docs:`;
+    prefix: `core:`, `macos:`, `windows:`, `speech:`, `build:`, `docs:`;
   - the body explains why;
   - one commit per module or concern;
   - no AI attribution in commits (no `Co-Authored-By`, no tool names).

@@ -55,7 +55,7 @@ token keeps other users out, as the 0600 permission does on Unix.
 | `mouse <what>` | `click`, `double-click` or `right-click` at the pointer. |
 | `sticks <json>` | What the analog sticks do, for example `{"leftstick": "scroll", "rightstick": "mouse"}`. The shell moves the pointer and scrolls by itself. |
 | `overlay <json>` | Show the overlay with this state, or hide it (`{"visible": false}`). |
-| `frontmost` | The identifier of the application in front (a bundle id on macOS). |
+| `frontmost` | The identifier of the application in front: a bundle id on macOS, the process name without `.exe` on Windows (`chrome`, `WindowsTerminal`). |
 | `window` | The application in front and its focused window's title: `<bundle id>\t<name>\t<title>`. |
 | `status` | State of the shell, for example its permissions. |
 | `screen` | Screenshot of the main display, scaled to points: `<path> <width> <height>`. Needs the Screen Recording permission. |

@@ -37,7 +37,11 @@ Three kinds of processes, so each part can be replaced on its own
   - `Control/`: Unix sockets, and what the models see and do on screen,
   - `Overlay/`, `View/`: the overlay and the chat view,
   - `App/`: start-up, the core process, the menu bar icon.
-  Shells for Linux and Windows can follow; the core does not change.
+- `windows/Kuterlapa/`: the Windows shell, `Kuterlapa.exe` (C#, .NET 10).
+  It reads the controller through SDL 3, types text, presses keys, moves
+  the pointer and shows the overlay. The chat view and the models'
+  screen tools are not there yet.
+  A shell for Linux can follow; the core does not change.
 - `speech/`: `kuterlapa-speech`, a speech provider (Python, MLX Whisper).
   Any program that follows the speech protocol can replace it.
 - `voice/`: `kuterlapa-voice`, a voice provider that reads text aloud
