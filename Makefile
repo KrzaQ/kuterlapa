@@ -70,22 +70,22 @@ build/AppIcon.icns: scripts/make-icon.swift
 
 test: lejce/Cargo.toml ## Run the core's tests and check that the Python providers load
 	cd core && cargo test
-	cd speech && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
-	cd speech/src && python3 -c "from kuterlapa_speech.text import build_prompt, clean, context_names"
-	cd voice && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
-	cd embed && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
+	cd providers/speech && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
+	cd providers/speech/src && python3 -c "from kuterlapa_speech.text import build_prompt, clean, context_names"
+	cd providers/voice && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
+	cd providers/embed && python3 -c "import ast, pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]"
 
 speech: ## Set up the speech provider's environment with SPEECH_BACKEND (default mlx)
-	cd speech && uv sync --extra $(SPEECH_BACKEND)
+	cd providers/speech && uv sync --extra $(SPEECH_BACKEND)
 
 install: build ## Install the app, the CLI, the providers (speech, voice, embed), the macOS tool pack and example settings
 	mkdir -p $(APP_DIR) $(BIN_DIR)
 	rm -rf $(APP_DIR)/Kuterlapa.app
 	cp -R $(APP) $(APP_DIR)/Kuterlapa.app
 	ln -sf $(APP_DIR)/Kuterlapa.app/Contents/Helpers/kuterlapa $(BIN_DIR)/kuterlapa
-	uv tool install --force --reinstall './speech[$(SPEECH_BACKEND)]'
-	uv tool install --force --reinstall './voice$(if $(VOICE_EXTRA),[$(VOICE_EXTRA)])'
-	uv tool install --force --reinstall './embed$(if $(EMBED_EXTRA),[$(EMBED_EXTRA)])'
+	uv tool install --force --reinstall './providers/speech[$(SPEECH_BACKEND)]'
+	uv tool install --force --reinstall './providers/voice$(if $(VOICE_EXTRA),[$(VOICE_EXTRA)])'
+	uv tool install --force --reinstall './providers/embed$(if $(EMBED_EXTRA),[$(EMBED_EXTRA)])'
 	mkdir -p $(DATA_DIR)/tools
 	rm -rf $(DATA_DIR)/tools/sites
 	cp -R tools/macos/. $(DATA_DIR)/tools/
@@ -132,7 +132,7 @@ check-private: ## Check the staged changes for private text
 	scripts/check-private.sh
 
 clean: ## Remove build output and the speech provider's environment
-	rm -rf .build build core/target speech/.venv
+	rm -rf .build build core/target providers/speech/.venv
 
 endif
 

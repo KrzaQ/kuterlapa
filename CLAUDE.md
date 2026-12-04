@@ -28,10 +28,10 @@ Expect the author's messages to come from dictation, with words misheard.
   the same folders as the macOS shell. SDL 3 reads the controller.
   The core goes in a `core\` folder next to `Kuterlapa.exe`: Windows
   ignores case in file names.
-- `speech/`: the speech provider `kuterlapa-speech` (Python, uv). Whisper
-  is one provider, not part of the core. Inside it, only
-  `backends/` depends on the system (`mlx`, `faster-whisper`); keep the
-  rest shared.
+- `providers/`: the providers the core starts (Python, uv): `speech/`
+  (`kuterlapa-speech`), `voice/` and `embed/`. Whisper is one provider,
+  not part of the core. Inside each, only `backends/` depends on the
+  system (`mlx`, `faster-whisper`); keep the rest shared.
 - `tools/macos/`, `tools/windows/`: the models' tools for each system
   (TOML files and their scripts); `tools/shared/`: scripts both use
   (tmux.py). All are installed into `~/.local/share/kuterlapa/tools/`.

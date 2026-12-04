@@ -42,12 +42,12 @@ Three kinds of processes, so each part can be replaced on its own
   the pointer, and shows the overlay and the chat view (WebView2). The
   models see and use the screen through UI Automation.
   A shell for Linux can follow; the core does not change.
-- `speech/`: `kuterlapa-speech`, a speech provider (Python, MLX Whisper).
-  Any program that follows the speech protocol can replace it.
-- `voice/`: `kuterlapa-voice`, a voice provider that reads text aloud
+- `providers/speech/`: `kuterlapa-speech`, a speech provider (Python, MLX
+  Whisper). Any program that follows the speech protocol can replace it.
+- `providers/voice/`: `kuterlapa-voice`, a voice provider that reads text aloud
   (`kuterlapa say "…"`). Backends: macOS `say`, any command, or a local
   mlx-audio model that can clone a voice from a reference clip.
-- `embed/`: `kuterlapa-embed`, an embedding provider for search by
+- `providers/embed/`: `kuterlapa-embed`, an embedding provider for search by
   meaning. Backends: a local Qwen3-Embedding model (MLX) or any server
   with the OpenAI embeddings API.
 - `view/`: the chat view, a web page inside the app (marked, KaTeX and

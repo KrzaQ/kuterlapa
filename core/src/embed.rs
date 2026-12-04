@@ -1,6 +1,6 @@
 //! The embedding provider: turns text into vectors for search by meaning
 //! (search.rs). Default: kuterlapa-embed, with a local model or any
-//! OpenAI-compatible server (see embed/ and docs/protocol.md).
+//! OpenAI-compatible server (see providers/embed/ and docs/protocol.md).
 
 use crate::{paths, provider, socket};
 use anyhow::{bail, Context, Result};

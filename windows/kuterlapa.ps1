@@ -91,7 +91,7 @@ function Test {
     Invoke dotnet @("build", "windows\Kuterlapa", "-c", "Release", "-nologo", "-v", "q", "-o", (Join-Path $Repo "build\test"))
     foreach ($provider in "speech", "voice", "embed") {
         Invoke uv @("run", "--no-project", "python", "-c",
-            "import pathlib; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]") (Join-Path $Repo $provider)
+            "import pathlib; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]") (Join-Path $Repo "providers\$provider")
     }
     Invoke uv @("run", "--no-project", "python", "-c",
         "import pathlib; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in pathlib.Path('.').glob('*/*.py')]") (Join-Path $Repo "tools")
@@ -143,8 +143,8 @@ function Install {
     # The command-line client, next to the providers that uv installs.
     Copy-Item (Join-Path $InstallDir "core\kuterlapa.exe") (Join-Path $BinDir "kuterlapa.exe") -Force
     # The voice provider waits: it has no backend for Windows yet.
-    Invoke uv @("tool", "install", "--force", "--reinstall", ".\speech")
-    Invoke uv @("tool", "install", "--force", "--reinstall", ".\embed")
+    Invoke uv @("tool", "install", "--force", "--reinstall", ".\providers\speech")
+    Invoke uv @("tool", "install", "--force", "--reinstall", ".\providers\embed")
     $tools = Join-Path $Data "tools"
     New-Item -ItemType Directory -Force $tools | Out-Null
     Copy-Item (Join-Path $Repo "tools\windows\*") $tools -Recurse -Force
