@@ -12,6 +12,7 @@ sealed class KuterlapaApp : ApplicationContext
     readonly CoreProcess core = new();
     readonly Gamepad gamepad;
     readonly OverlayPanel overlay = new();
+    readonly ChatView chatView = new();
     readonly Toast toast;
     readonly NotifyIcon tray;
 
@@ -26,9 +27,11 @@ sealed class KuterlapaApp : ApplicationContext
         toast = new Toast(overlay);
         overlay.Prepare();
         toast.Prepare();
+        chatView.Prepare();
         gamepad = new Gamepad((name, pressed) => toCore.Add($"{(pressed ? "press" : "release")} {name}"));
-        var sticks = new Sticks(gamepad);
-        var commands = new ShellCommands(overlay, toast, sticks, action => overlay.BeginInvoke(action));
+        Action<Action> onUi = action => overlay.BeginInvoke(action);
+        var sticks = new Sticks(gamepad, chatView, onUi);
+        var commands = new ShellCommands(overlay, toast, chatView, sticks, onUi);
         LocalSocket.Serve(Paths.ShellSocket, commands.Handle);
         new Thread(SendButtons) { IsBackground = true, Name = "buttons" }.Start();
         core.Start();

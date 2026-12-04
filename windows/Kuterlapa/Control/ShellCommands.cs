@@ -9,14 +9,15 @@ namespace Kuterlapa;
 /// Done here: status, frontmost, window, type, key, erase, mouse, sticks,
 /// overlay, overlay-scale, toast, and the models' computer tools (screen,
 /// ui, press, focus-element, fill, click, click-points, scroll, apps,
-/// activate, windows, focus, desktop). The chat view answers with an
-/// error until it exists on Windows.
+/// activate, windows, focus, desktop), and the chat view (view,
+/// view-scroll, view-work). panel-windows, which only the macOS
+/// screenshot script uses, answers with an error.
 ///
 /// The identifier of an application is its process name without ".exe"
 /// (chrome, WindowsTerminal): Windows has no bundle ids.
 ///
 /// The answer is "ok", a status line, or "error: ...".
-sealed class ShellCommands(OverlayPanel overlay, Toast toast, Sticks sticks, Action<Action> onUi)
+sealed class ShellCommands(OverlayPanel overlay, Toast toast, ChatView chatView, Sticks sticks, Action<Action> onUi)
 {
     public string Handle(string line)
     {
@@ -138,8 +139,18 @@ sealed class ShellCommands(OverlayPanel overlay, Toast toast, Sticks sticks, Act
             case "desktop":
                 return Desktops.Go(argument);
             case "view":
+            {
+                using var view = JsonDocument.Parse(argument);
+                var visible = view.RootElement.TryGetProperty("visible", out var v) && v.ValueKind == JsonValueKind.True;
+                onUi(() => chatView.Update(argument, visible));
+                return "ok";
+            }
             case "view-scroll":
+                onUi(() => chatView.ScrollBy(argument));
+                return "ok";
             case "view-work":
+                onUi(() => chatView.Work(argument));
+                return "ok";
             case "panel-windows":
                 return $"error: {verb} is not on Windows yet";
             default:

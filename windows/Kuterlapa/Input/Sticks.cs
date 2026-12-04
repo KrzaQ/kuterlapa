@@ -12,7 +12,7 @@ namespace Kuterlapa;
 /// is above), "scroll-inverted" scrolls the other way, anything else does
 /// nothing. Speed grows with the square of the tilt, so a small tilt gives
 /// fine control and a full tilt moves fast.
-sealed class Sticks(Gamepad gamepad)
+sealed class Sticks(Gamepad gamepad, ChatView chatView, Action<Action> onUi)
 {
     volatile string left = "", right = "";
     Thread? thread;
@@ -24,6 +24,8 @@ sealed class Sticks(Gamepad gamepad)
     /// Wheel units per second at full tilt: 120 is one notch, three lines
     /// in most programs.
     const double ScrollSpeed = 1500;
+    /// Pixels per second at full tilt in the chat view, as on macOS.
+    const double ChatScrollSpeed = 1200;
 
     /// Roles from the core: {"leftstick": "scroll", "rightstick": "mouse"}.
     public void Configure(string json)
@@ -79,6 +81,18 @@ sealed class Sticks(Gamepad gamepad)
                 // Stick up is +y; screen coordinates grow downwards.
                 Mouse.MoveBy(x * PointerSpeed * frame, -y * PointerSpeed * frame);
                 break;
+            case "scroll" or "scroll-inverted" when chatView.IsShown:
+            {
+                // While the chat view is open, the scroll stick scrolls it,
+                // wherever the pointer is. Stick up shows what is above.
+                var pixels = -y * ChatScrollSpeed * frame;
+                if (Math.Abs(pixels) >= 1)
+                {
+                    var how = pixels.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    onUi(() => chatView.ScrollBy(how));
+                }
+                break;
+            }
             case "scroll":
             case "scroll-inverted":
                 var sign = role == "scroll" ? 1 : -1;
