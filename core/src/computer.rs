@@ -43,8 +43,11 @@ const TOOLS: &[(&str, &str, &str)] = &[
         "computer_screen",
         "Take a screenshot of the screen the user works on (on macOS the main screen, on Windows the \
          monitor with the window in front), for what computer_ui cannot show (pictures, canvas). Its \
-         coordinates are the same as in computer_ui and computer_click.",
-        r#"{}"#,
+         coordinates are the same as in computer_ui and computer_click. On Windows with several \
+         monitors, `screen` takes another one, by its number from computer_windows (from 1, in \
+         columns from the left, each from the top); clicks then land on it, until the next \
+         computer_ui or action list picks the monitor with the window in front again.",
+        r#"{"screen": {"type": "integer", "description": "Windows: the monitor's number; default the one with the window in front"}}"#,
     ),
     (
         "computer_do",
@@ -137,7 +140,7 @@ const TOOLS: &[(&str, &str, &str)] = &[
 ];
 
 /// Keys that a tool does not require.
-const OPTIONAL: &[&str] = &["how", "amount", "steps"];
+const OPTIONAL: &[&str] = &["how", "amount", "steps", "screen"];
 
 /// Tools that only look; the others act on the computer.
 const READ_ONLY: &[&str] = &["computer_ui", "computer_find", "computer_screen", "computer_apps", "computer_windows"];
@@ -169,7 +172,7 @@ pub fn has(name: &str) -> bool {
 /// Runs a computer tool. Returns MCP content and whether it worked.
 pub fn call(name: &str, args: &Map<String, Value>) -> (Vec<Value>, bool) {
     let answer = match name {
-        "computer_screen" => return screen(),
+        "computer_screen" => return screen(args),
         "computer_ui" => ui(None),
         "computer_find" => ui(Some(&text(args, "text"))),
         "computer_apps" => Ok(shell::send("apps").replace(" | ", "\n")),
@@ -348,8 +351,11 @@ fn text(args: &Map<String, Value>, key: &str) -> String {
     args.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-fn screen() -> (Vec<Value>, bool) {
-    let answer = shell::send("screen");
+fn screen(args: &Map<String, Value>) -> (Vec<Value>, bool) {
+    let answer = match args.get("screen").and_then(Value::as_u64) {
+        Some(number) => shell::send(&format!("screen {number}")),
+        None => shell::send("screen"),
+    };
     if answer.starts_with("error") {
         return (vec![text_content(&answer)], false);
     }
