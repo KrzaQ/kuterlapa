@@ -14,7 +14,7 @@ use crate::{paths, sessions, shell, socket, speech, view, voice};
 use anyhow::Result;
 use serde_json::json;
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 
@@ -366,7 +366,7 @@ fn act(state: &Arc<State>, button: &str) -> String {
             // The tool shows the questions itself; it may wait long for
             // the user, so it runs on its own.
             let script = paths::data_dir().join("tools").join("tmux.py");
-            match Command::new("python3").arg(script).arg("ask-front").stdin(Stdio::null()).spawn() {
+            match crate::platform::python_script(&script).arg("ask-front").stdin(Stdio::null()).spawn() {
                 Ok(mut child) => {
                     thread::spawn(move || {
                         let _ = child.wait();

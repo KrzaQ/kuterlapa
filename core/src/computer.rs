@@ -154,7 +154,7 @@ pub fn schemas() -> Vec<Value> {
                 .unwrap_or_default();
             json!({
                 "name": name,
-                "description": description,
+                "description": crate::platform::names(description),
                 "inputSchema": { "type": "object", "properties": properties, "required": required },
                 "annotations": { "readOnlyHint": READ_ONLY.contains(name) },
             })

@@ -648,7 +648,7 @@ impl Chat {
 
 fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> String {
     let polish = crate::ui::polish();
-    let mut p = String::from(if polish {
+    let p = String::from(if polish {
         "Jesteś asystentem w Kuterłapie. Użytkownik pracuje głosem: dyktuje, a rozpoznawanie mowy bywa \
          niedokładne, więc domyślaj się sensu. Odpowiadaj krótko i konkretnie, po polsku, chyba że \
          użytkownik prosi inaczej. Odpowiedź pojawi się w małym oknie w rogu ekranu. Możesz mieć \
@@ -720,6 +720,8 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
          (for example RDP), ask. Never type a password in commands. When you do not have a tool for \
          a request, say so directly."
     });
+    // The prompt names macOS's terminal; on Windows, Windows Terminal's.
+    let mut p = crate::platform::names(&p);
     // Read: the answer is read as written, so the prompt does not change.
     if voice == VoiceMode::Talk {
         p.push_str(if polish {

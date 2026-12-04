@@ -2,7 +2,7 @@
 //! command line, where deleted things go, where user programs live.
 
 use crate::paths;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// A command that runs `line` with the system's shell: `/bin/sh -c` on
@@ -56,6 +56,41 @@ pub fn trash_dir() -> PathBuf {
         paths::data_dir().join("trash")
     } else {
         paths::home().join(".Trash")
+    }
+}
+
+/// Text for the models with this system's names. The prompts and tool
+/// descriptions name macOS's terminal and scripting; on Windows the same
+/// rules hold for Windows Terminal (the terminal_* tools) and PowerShell.
+/// Longer names first, and the Polish genitive ("iTerma") before "iTerm".
+pub fn names(text: &str) -> String {
+    if !cfg!(windows) {
+        return text.to_string();
+    }
+    [
+        ("iterm_", "terminal_"),
+        ("iTerma", "Windows Terminala"),
+        ("iTerm2", "Windows Terminal"),
+        ("iTerm", "Windows Terminal"),
+        ("AppleScriptu", "PowerShella"),
+        ("AppleScript", "PowerShell"),
+    ]
+    .iter()
+    .fold(text.to_string(), |t, (mac, windows)| t.replace(mac, windows))
+}
+
+/// A command that runs one of the models' Python tool scripts. macOS has
+/// python3. Windows has no python3 on the PATH, and the scripts there
+/// name their packages (comtypes) for uv, which Kuterlapa needs anyway.
+pub fn python_script(script: &Path) -> Command {
+    if cfg!(windows) {
+        let mut command = Command::new("uv");
+        command.args(["run", "--quiet", "--script"]).arg(script);
+        command
+    } else {
+        let mut command = Command::new("python3");
+        command.arg(script);
+        command
     }
 }
 
