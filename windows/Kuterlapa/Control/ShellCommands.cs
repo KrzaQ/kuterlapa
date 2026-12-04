@@ -16,8 +16,12 @@ namespace Kuterlapa;
 /// The identifier of an application is its process name without ".exe"
 /// (chrome, WindowsTerminal): Windows has no bundle ids.
 ///
+/// "quit" ends this app, as its menu's Quit does; Windows has no other
+/// way to ask a tray app to quit.
+///
 /// The answer is "ok", a status line, or "error: ...".
-sealed class ShellCommands(OverlayPanel overlay, Toast toast, ChatView chatView, Sticks sticks, Action<Action> onUi)
+sealed class ShellCommands(OverlayPanel overlay, Toast toast, ChatView chatView, Sticks sticks, Action<Action> onUi,
+    Action quit)
 {
     public string Handle(string line)
     {
@@ -26,6 +30,11 @@ sealed class ShellCommands(OverlayPanel overlay, Toast toast, ChatView chatView,
         var argument = space < 0 ? "" : line[(space + 1)..];
         switch (verb)
         {
+            case "quit":
+                // For make stop and make install: the app stops the core and
+                // the providers on its way out.
+                onUi(quit);
+                return "ok";
             case "status":
                 // Windows asks for no permission to send input.
                 return "accessibility=true";

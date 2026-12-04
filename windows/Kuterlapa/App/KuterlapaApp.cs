@@ -31,7 +31,7 @@ sealed class KuterlapaApp : ApplicationContext
         gamepad = new Gamepad((name, pressed) => toCore.Add($"{(pressed ? "press" : "release")} {name}"));
         Action<Action> onUi = action => overlay.BeginInvoke(action);
         var sticks = new Sticks(gamepad, chatView, onUi);
-        var commands = new ShellCommands(overlay, toast, chatView, sticks, onUi);
+        var commands = new ShellCommands(overlay, toast, chatView, sticks, onUi, ExitThread);
         LocalSocket.Serve(Paths.ShellSocket, commands.Handle);
         new Thread(SendButtons) { IsBackground = true, Name = "buttons" }.Start();
         core.Start();
