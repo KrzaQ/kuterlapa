@@ -99,6 +99,27 @@ macOS ties permissions to the app's code signature. With the default ad hoc
 signature it forgets them after every rebuild. To keep them, sign with a
 stable identity: see `Makefile.local.example`.
 
+### Windows
+
+Windows 10 or later, with Rust (cargo), the .NET 10 SDK, uv, GNU make
+(for example `winget install ezwinports.make`) and the
+WebView2 runtime, which comes with Edge. The same targets work: `make
+install`, `make run`, `make stop`, `make logs`. They run
+`windows/kuterlapa.ps1`.
+
+`make install` quits a running Kuterlapa, installs the app in
+`%LOCALAPPDATA%\Programs\Kuterlapa` (the core in its `core\` folder: Windows
+ignores case, so `kuterlapa.exe` next to `Kuterlapa.exe` would overwrite
+it), copies the `kuterlapa` command into `~\.local\bin`, installs
+`kuterlapa-speech` and `kuterlapa-embed` with `uv tool`, copies the tools
+and the example settings, and starts Kuterlapa at login. A Kuterlapa that
+ran before starts again. Windows needs no permissions for it, but it
+keeps programs that run as administrator out of reach of programs that do
+not.
+
+Speech and embeddings can run on another machine over SSH: see `backend =
+"remote"` in `config/speech.toml.example` and `config/embed.toml.example`.
+
 ## Settings
 
 All in `~/.config/kuterlapa/`:
