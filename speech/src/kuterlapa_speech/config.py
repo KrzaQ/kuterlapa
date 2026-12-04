@@ -42,9 +42,12 @@ _SOUNDS = {
 
 @dataclass
 class Settings:
-    # Recognition backend: "mlx" or "faster-whisper". Empty: MLX on Apple
-    # Silicon Macs, faster-whisper elsewhere.
+    # Recognition backend: "mlx", "faster-whisper" or "remote". Empty: MLX
+    # on Apple Silicon Macs, faster-whisper elsewhere. "remote" sends the
+    # audio over SSH to another machine's backend (backends/remote.py).
     backend: str = ""
+    # The SSH host of the "remote" backend, as ssh knows it.
+    remote: str = ""
     # A model id or a local folder with a model for the backend. Empty:
     # the backend's default (Whisper large-v3-turbo).
     model: str = ""

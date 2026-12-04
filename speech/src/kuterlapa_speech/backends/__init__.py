@@ -10,12 +10,15 @@ Each backend module has:
 and a Backend has:
     transcribe(audio, language, prompt) -> str
 where audio is mono float32 numpy data at 16 kHz.
+
+"remote" is not a model on this machine: it sends the audio to another
+machine's backend over SSH (remote.py).
 """
 
 import platform
 import sys
 
-BACKENDS = ("mlx", "faster-whisper")
+BACKENDS = ("mlx", "faster-whisper", "remote")
 
 
 def default_backend():
@@ -25,9 +28,13 @@ def default_backend():
     return "faster-whisper"
 
 
-def load(name, model):
-    """Load the backend `name` with `model` (empty: the backend's default)."""
+def load(name, model, remote=""):
+    """Load the backend `name` with `model` (empty: the backend's default).
+    `remote` is the SSH host of the "remote" backend."""
     name = name or default_backend()
+    if name == "remote":
+        from . import remote as module
+        return name, module.load(remote)
     if name == "mlx":
         from . import mlx as module
     elif name == "faster-whisper":

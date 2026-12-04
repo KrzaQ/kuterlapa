@@ -4,6 +4,11 @@
 # Recognition backend: "mlx" (Apple Silicon Macs) or "faster-whisper"
 # (Linux, Windows; NVIDIA GPU or CPU). Empty: chosen for this computer.
 # Install the matching extra: kuterlapa-speech[mlx] or [faster-whisper].
+# "remote" records here and lets another machine recognize, over SSH:
+#   backend = "remote"
+#   remote = "my-mac"       # the host, as ssh knows it
+# The other machine needs kuterlapa-speech in ~/.local/bin and its own
+# speech.toml; `model` here does not matter then.
 backend = ""
 
 # A model id or a local folder with a model for the backend. Empty: the

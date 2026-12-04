@@ -383,6 +383,10 @@ class Dictation:
         # let them finish before those point to new queues.
         for w in self.workers:
             w.join()
+        # A backend on another machine checks its connection now, while the
+        # user starts speaking (backends/remote.py).
+        if hasattr(self.backend, "prepare"):
+            self.backend.prepare()
         day = Path(self.settings.recordings) / f"{datetime.date.today():%Y-%m-%d}"
         day.mkdir(parents=True, exist_ok=True)
         self.wav = day / f"{datetime.datetime.now():%H%M%S}.wav"
@@ -518,6 +522,13 @@ class Dictation:
             except Exception as e:  # keep the provider alive on a bad piece
                 log(f"transcription failed: {e}")
                 play(s.sound_error)
+                if isinstance(e, ConnectionError):
+                    # The remote backend: the user should know why nothing
+                    # gets typed.
+                    if config.ui_polish():
+                        tell_core(f"note Brak połączenia z rozpoznawaniem mowy ({e})")
+                    else:
+                        tell_core(f"note No connection to speech recognition ({e})")
                 continue
             text = clean(raw, session_replacements(s), language or "")
             log(f"{len(piece) / RATE:.1f}s audio, {time.time() - t:.2f}s, {language or 'auto'}: {raw}")
@@ -616,11 +627,15 @@ def main():
     # pipe in the system's code page and fail on Polish letters.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    if sys.argv[1:] == ["serve-backend"]:
+        from . import backend_server
+
+        return backend_server.serve()
     exit_when_stdin_closes()
     settings = config.load()
     log(f"loading backend {settings.backend or backends.default_backend()}, "
         f"model {settings.model or '(default)'}")
-    name, backend = backends.load(settings.backend, settings.model)
+    name, backend = backends.load(settings.backend, settings.model, settings.remote)
     log(f"backend {name} ready")
     serve(Dictation(backend, settings))
 
