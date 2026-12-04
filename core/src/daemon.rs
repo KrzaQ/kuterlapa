@@ -111,8 +111,7 @@ fn exit_when_stdin_closes() {
 /// An app started from Finder or by `open` gets a short PATH. Engines
 /// (claude, pi) and their tools (node) live in the usual user places.
 fn extend_path() {
-    let home = paths::home();
-    let mut dirs = vec![home.join(".local/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()];
+    let mut dirs = crate::platform::program_dirs();
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
@@ -596,7 +595,7 @@ fn write_speech_context(state: &State) {
 }
 
 fn run_command(command: &str) {
-    let result = Command::new("/bin/sh").arg("-c").arg(command).stdin(Stdio::null()).spawn();
+    let result = crate::platform::shell(command, &[]).stdin(Stdio::null()).spawn();
     if let Err(e) = result {
         eprintln!("cannot run {command:?}: {e}");
     }

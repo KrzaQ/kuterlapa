@@ -14,7 +14,7 @@ pub fn supervise(name: &'static str, command: Vec<String>) {
         eprintln!("{name}: no provider configured");
         return;
     };
-    let program = paths::expand(program);
+    let program = paths::program(program);
     if !program.exists() {
         eprintln!("{name}: provider not found: {} (run `make install`)", program.display());
         return;

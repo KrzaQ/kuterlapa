@@ -28,7 +28,7 @@
 //! hook sees KUTERLAPA_LISTENING=1 and can leave things as they are.
 
 use crate::paths;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -171,11 +171,7 @@ fn run(command: &str, event: &str) {
     let program = paths::expand(command);
     let started = Instant::now();
     // The command is a shell command line, so it may carry arguments.
-    let child = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(format!("{} \"$1\"", program.display()))
-        .arg("sh")
-        .arg(event)
+    let child = crate::platform::shell(&program.display().to_string(), &[event])
         .env("KUTERLAPA_EVENT", event)
         .env("KUTERLAPA_LISTENING", bit(flags.listening))
         .env("KUTERLAPA_THINKING", bit(flags.thinking))

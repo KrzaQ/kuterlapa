@@ -439,7 +439,8 @@ pub fn delete(name: &str) -> Result<String> {
         let hint = if close.is_empty() { String::new() } else { format!(" Similar: {}.", close.join(", ")) };
         bail!("no session {name}.{hint}");
     }
-    let trash = paths::home().join(".Trash");
+    let trash = crate::platform::trash_dir();
+    fs::create_dir_all(&trash)?;
     let mut target = trash.join(format!("kuterlapa-session-{name}"));
     let mut n = 2;
     while target.exists() {

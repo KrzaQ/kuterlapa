@@ -313,6 +313,8 @@ mod tests {
         assert!(tool().argv(args.as_object().unwrap()).is_err());
     }
 
+    // The tool runs /bin/echo.
+    #[cfg(unix)]
     #[test]
     fn runs() {
         let args = json!({ "speed": 1 });

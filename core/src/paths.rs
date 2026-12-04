@@ -6,14 +6,18 @@
 use std::env;
 use std::path::PathBuf;
 
+/// The home folder. Windows sets USERPROFILE, and HOME only in some
+/// shells (Git Bash).
 pub fn home() -> PathBuf {
-    PathBuf::from(env::var_os("HOME").unwrap_or_default())
+    let home = env::var_os("HOME").filter(|h| !h.is_empty());
+    PathBuf::from(home.or_else(|| env::var_os("USERPROFILE")).unwrap_or_default())
 }
 
 fn base(variable: &str, fallback: &str) -> PathBuf {
     match env::var_os(variable) {
         Some(v) if !v.is_empty() => PathBuf::from(v),
-        _ => home().join(fallback),
+        // Part by part, so that Windows paths get backslashes throughout.
+        _ => fallback.split('/').fold(home(), |path, part| path.join(part)),
     }
     .join("kuterlapa")
 }
@@ -61,4 +65,18 @@ pub fn expand(path: &str) -> PathBuf {
         Some(rest) => home().join(rest),
         None => PathBuf::from(path),
     }
+}
+
+/// A program from a settings file. On Windows a program file ends in
+/// `.exe`, which the settings may leave out, so that the same
+/// `~/.local/bin/kuterlapa-speech` works on every system.
+pub fn program(path: &str) -> PathBuf {
+    let program = expand(path);
+    if cfg!(windows) && !program.exists() && program.extension().is_none() {
+        let exe = program.with_extension("exe");
+        if exe.exists() {
+            return exe;
+        }
+    }
+    program
 }

@@ -36,6 +36,7 @@ mod mcp;
 mod memory;
 mod microphone;
 mod paths;
+mod platform;
 mod profiles;
 mod provider;
 mod sessions;
