@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["comtypes; sys_platform == 'win32'"]
+# ///
 """tmux and Claude Code for Kuterlapa's model tools, on this computer
 ("local") or on a host reached by SSH with a key.
+
+The same file serves macOS and Windows. The terminal the user sees is
+iTerm on macOS and Windows Terminal on Windows (terminal.py next to this
+file). On Windows, "local" is tmux in WSL.
 
     tmux.py panes <host>                  the panes: target, program, title;
                                           Claude Code panes that wait for an
@@ -16,16 +24,16 @@
                                           Kuterlapa's overlay, one by one;
                                           the user picks with the controller
     tmux.py ask-front                     the same for the Claude Code in
-                                          iTerm's front tab (a controller
+                                          the terminal's front tab (a controller
                                           button, without a model)
-    tmux.py attach <host> <session>       open a tmux session in iTerm, so the
+    tmux.py attach <host> <session>       open a tmux session in the terminal, so the
                                           user sees it: its tab if one shows
                                           it, else a new tab
     tmux.py do action=<a> [host=<h>] [pane=<p>] [target=<t>]
                                           change tmux: split, go to another
                                           pane or window, open a window;
                                           without a host, the session of
-                                          iTerm's front tab
+                                          the terminal's front tab
 
 Claude Code (2.1) draws its questions like this: numbered options, a
 number key picks one (or ticks it, when several may be picked), the
@@ -45,6 +53,11 @@ import sys
 import time
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "kuterlapa")
+WINDOWS = sys.platform == "win32"
+# The terminal the user sees, and what "local" is.
+TERMINAL = "Windows Terminal" if WINDOWS else "iTerm"
+HERE = "WSL" if WINDOWS else "this Mac"
+LOCAL = ("", "local", "localhost")
 FOOTERS = ("Esc to cancel", "Enter to select", "Enter to confirm")
 RULE = re.compile(r"^\s*[─╌━-]{8,}\s*$")
 NUMBERED = re.compile(r"^\s*(❯\s*)?(\d+)\.\s+(.*\S)\s*$")
@@ -57,12 +70,16 @@ class Fail(Exception):
 
 def tmux(host: str, *args: str, script: str | None = None) -> str:
     """Runs tmux here or on the host; or a shell script on the host."""
-    if host in ("", "local", "localhost"):
+    if host in LOCAL:
         command = ["/bin/sh", "-c", script] if script else ["tmux", *args]
+        if WINDOWS:
+            command = ["wsl.exe", "-e", *command]
     else:
         remote = script if script else " ".join(shlex.quote(a) for a in ["tmux", *args])
         command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host, remote]
-    done = subprocess.run(command, capture_output=True, text=True, timeout=30)
+    # UTF-8 whatever the system's code page: panes show Polish letters and
+    # Claude Code's signs.
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     if done.returncode != 0:
         raise Fail((done.stderr or done.stdout).strip() or f"tmux failed on {host}")
     return done.stdout
@@ -92,8 +109,8 @@ def panes(host: str) -> str:
             f"| grep -qE '{footer}|Submit answers' && echo {shlex.quote(t)}"
             for t in claude) + "; true"
         waiting = set(tmux(host, script=script).split())
-    # The pane the user sees: the one in iTerm's front tab, if that tab
-    # shows this host's tmux.
+    # The pane the user sees: the one in the terminal's front tab, if that
+    # tab shows this host's tmux.
     try:
         front_host, front_pane = front()
         seen = front_pane if same_host(front_host, host) else None
@@ -107,14 +124,13 @@ def panes(host: str) -> str:
         title = re.sub(r"^[_✳⠂⠐*·]\s+", "", title)
         mark = " | WAITS FOR AN ANSWER" if target in waiting else ""
         if target == seen:
-            mark += " | IN ITERM'S FRONT TAB"
+            mark += f" | IN {TERMINAL.upper()}'S FRONT TAB"
         out.append(f"{target} | {kind} | {title}{mark}")
     return "\n".join(out)
 
 
 def same_host(a: str, b: str) -> bool:
-    here = ("", "local", "localhost")
-    return a == b or (a in here and b in here)
+    return a == b or (a in LOCAL and b in LOCAL)
 
 
 def question(lines: list[str]) -> dict | None:
@@ -263,9 +279,18 @@ def answer(host: str, pane: str, choice: str) -> str:
 
 
 def kuterlapa(line: str, wait: float) -> str:
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+    """One request to Kuterlapa's core (docs/protocol.md): a Unix socket, or
+    on Windows a port and a token in the socket's file."""
+    path = os.path.join(STATE, "core.sock")
+    if WINDOWS:
+        port, token = open(path, encoding="utf-8").read().split()
+        s = socket.create_connection(("127.0.0.1", int(port)), timeout=wait)
+        s.sendall(f"{token}\n".encode())
+    else:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(wait)
-        s.connect(os.path.join(STATE, "core.sock"))
+        s.connect(path)
+    with s:
         s.sendall((line.replace("\n", " ") + "\n").encode())
         data = b""
         while chunk := s.recv(4096):
@@ -330,7 +355,26 @@ JSON.stringify({ name: s.name(), tty: s.tty(), commandLine: v("commandLine"), au
 SSH_VALUES = set("bcDEeFIiJLlmOopQRSWw")
 
 
+def ssh_host(words: list[str]) -> str | None:
+    """The host of an "ssh [options] <host> [command]" command line."""
+    if not words or os.path.basename(words[0]).lower() not in ("ssh", "ssh.exe"):
+        return None
+    rest = iter(words[1:])
+    for word in rest:
+        if word.startswith("-"):
+            if len(word) == 2 and word[1] in SSH_VALUES:
+                next(rest, None)
+            continue
+        return word
+    return None
+
+
 def front() -> tuple[str, str]:
+    """The host and tmux pane behind the terminal's front tab."""
+    return front_windows() if WINDOWS else front_iterm()
+
+
+def front_iterm() -> tuple[str, str]:
     """The host and tmux pane behind iTerm's front tab: the host from the
     tab's "ssh <host>", the pane from the tmux client of that tab (its tty
     here; on a host, the session named in the tab's title, or else the
@@ -339,17 +383,7 @@ def front() -> tuple[str, str]:
     if done.returncode != 0:
         raise Fail("iTerm has no window in front.")
     info = json.loads(done.stdout)
-    words = (info.get("commandLine") or "").split()
-    host = "local"
-    if words and words[0] == "ssh":
-        rest = iter(words[1:])
-        for word in rest:
-            if word.startswith("-"):
-                if len(word) == 2 and word[1] in SSH_VALUES:
-                    next(rest, None)
-                continue
-            host = word
-            break
+    host = ssh_host((info.get("commandLine") or "").split()) or "local"
     sep = " |~| "
     listing = tmux(host, "list-clients", "-F", sep.join([
         "#{client_tty}", "#{session_name}:#{window_index}.#{pane_index}", "#{session_name}", "#{client_activity}"]))
@@ -363,6 +397,82 @@ def front() -> tuple[str, str]:
         mine = [c for c in clients if c[2] == title]
     chosen = max(mine or clients, key=lambda c: int(c[3] or 0))
     return host, chosen[1]
+
+
+def terminal_module():
+    """terminal.py, which sits next to this file once installed."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import terminal
+
+    return terminal
+
+
+def ssh_destinations() -> list[str]:
+    """The hosts of the ssh connections open now, from WSL and from
+    Windows: the front tab's tmux is on one of them, or in WSL itself."""
+    hosts: list[str] = []
+    listings = [
+        ["wsl.exe", "-e", "ps", "-eo", "args"],
+        ["powershell.exe", "-NoProfile", "-Command",
+         "Get-CimInstance Win32_Process -Filter \"Name='ssh.exe'\" | ForEach-Object CommandLine"],
+    ]
+    for command in listings:
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        for line in done.stdout.splitlines():
+            # Windows quotes a program path with spaces ("C:\Program
+            # Files\Git\usr\bin\ssh.exe"): keep it one word, without quotes.
+            try:
+                words = [w.strip('"') for w in shlex.split(line, posix=False)]
+            except ValueError:
+                words = line.split()
+            host = ssh_host(words)
+            if host and host not in hosts:
+                hosts.append(host)
+    return hosts
+
+
+def front_windows() -> tuple[str, str]:
+    """The host and tmux pane behind Windows Terminal's front tab. Windows
+    Terminal does not say what runs in a tab, so the session's name comes
+    from tmux's status line at the bottom of the tab ("[work] 0:bash*"),
+    and the host is the one of WSL and the open ssh connections whose tmux
+    has a client of that session, used last."""
+    terminal = terminal_module()
+    _title, lines = terminal.front_tab()
+    status = next((m for m in (terminal.TMUX_STATUS.match(l) for l in reversed(lines[-3:])) if m), None)
+    if not status:
+        raise Fail("Windows Terminal's front tab shows no tmux session.")
+    session = status.group(1)
+    sep = " |~| "
+    found: list[tuple[str, list[str]]] = []
+
+    def clients(host: str):
+        try:
+            listing = tmux(host, "list-clients", "-F", sep.join([
+                "#{session_name}:#{window_index}.#{pane_index}", "#{session_name}", "#{client_activity}"]))
+        except (Fail, OSError, subprocess.TimeoutExpired):
+            return
+        for line in listing.splitlines():
+            parts = line.split(sep)
+            if len(parts) == 3 and parts[1] == session:
+                found.append((host, parts))
+
+    # All hosts at once: each is an ssh round trip.
+    import threading
+
+    workers = [threading.Thread(target=clients, args=(h,)) for h in ["local", *ssh_destinations()]]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join()
+    if not found:
+        raise Fail(f"No tmux client of the session {session} in WSL or on the hosts of the open ssh connections.")
+    host, parts = max(found, key=lambda f: int(f[1][2] or 0))
+    return host, parts[0]
 
 
 def note(text: str):
@@ -404,7 +514,7 @@ ACTIONS = {
 
 
 def where(host: str | None, pane: str | None) -> tuple[str, str]:
-    """The host and pane to act on: as given, or iTerm's front tab; on a
+    """The host and pane to act on: as given, or the terminal's front tab; on a
     host without a pane, the pane of its client used last."""
     if not host:
         return front()
@@ -437,7 +547,7 @@ def do(action: str, host: str | None, pane: str | None, target: str | None) -> s
         lines.append(f"{'*' if active else ' '} window {index} {name} ({count} pane{'s' if count != '1' else ''})")
     now = tmux(host, "display-message", "-p", "-t", session, sep.join(["#{session_name}:#{window_index}.#{pane_index}", "#{pane_current_command}"]))
     current, command = (now.strip().split(sep) + [""])[:2]
-    at = host if host != "local" else "this Mac"
+    at = host if host != "local" else HERE
     return f"Done: {action} in {session} on {at}. Now in pane {current} ({command}).\n" + "\n".join(lines)
 
 
@@ -453,13 +563,39 @@ JSON.stringify(out);"""
 
 
 def attach(host: str, session: str) -> str:
-    """The session in iTerm: go to a tab that shows it, or open one."""
+    """The session in the terminal: go to a tab that shows it, or open one."""
     tmux(host, "has-session", "-t", session)
+    return attach_windows(host, session) if WINDOWS else attach_iterm(host, session)
+
+
+def attach_windows(host: str, session: str) -> str:
+    terminal = terminal_module()
+    remote = host not in LOCAL
+    # A tab named after the session (tmux names it so with set-titles on)
+    # that still shows it: the title stays after tmux has quit, so the tab's
+    # bottom line must be the session's status line.
+    for target, title in terminal.tab_titles():
+        if title.strip() != session:
+            continue
+        hwnd, _tab = terminal.resolve(target, switch=True)
+        lines = terminal.text_of(hwnd)
+        status = terminal.TMUX_STATUS.match(lines[-1]) if lines else None
+        if status and status.group(1) == session:
+            terminal.bring_to_front(hwnd)
+            return f"Went to Windows Terminal tab {target}, which shows the tmux session {session}."
+    # "-u": UTF-8 in any case (see attach_iterm).
+    command = f"ssh -t {host} tmux -u attach -t {session}" if remote else f"wsl.exe -e tmux -u attach -t {session}"
+    terminal.new(command)
+    return f"Opened the tmux session {session}{' on ' + host if remote else ' in WSL'} in a new Windows Terminal tab ({command})."
+
+
+def attach_iterm(host: str, session: str) -> str:
+    """The session in iTerm: go to a tab that shows it, or open one."""
     here = os.path.dirname(os.path.abspath(__file__))
     iterm = ["osascript", "-l", "JavaScript", os.path.join(here, "iterm.js")]
     listing = subprocess.run(["osascript", "-l", "JavaScript", "-e", TABS], capture_output=True, text=True, timeout=15)
     tabs = json.loads(listing.stdout) if listing.returncode == 0 and listing.stdout.strip() else []
-    remote = host not in ("", "local", "localhost")
+    remote = host not in LOCAL
     for t in tabs:
         # tmux names the tab after its session: "work (ssh)" or "work (tmux)".
         name = re.sub(r"\s*\((ssh|tmux)\)$", "", t["name"]).strip()
@@ -487,6 +623,8 @@ def send(host: str, pane: str, text: str) -> str:
 
 
 def main(argv: list[str]) -> int:
+    # Panes show Polish letters; Windows would write its code page.
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         if len(argv) >= 2 and argv[0] == "panes":
             print(panes(argv[1]))
@@ -515,7 +653,7 @@ def main(argv: list[str]) -> int:
     except (Fail, subprocess.TimeoutExpired, OSError) as e:
         print(f"error: {e}")
         if argv and argv[0] == "ask-front":
-            note(f"Pytanie z iTerma: {e}")
+            note(f"Pytanie z terminala: {e}")
         return 1
 
 

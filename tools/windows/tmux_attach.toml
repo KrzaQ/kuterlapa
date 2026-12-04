@@ -1,0 +1,9 @@
+description = "Open a tmux session in Windows Terminal, so the user sees it and works in it: goes to the Windows Terminal tab that shows it, or opens a new tab with ssh -t <host> tmux -u attach -t <session> (in WSL, wsl -e tmux -u attach). Use it when the user asks to enter, open or log in to a tmux session (\"wejdź / zaloguj się do sesji …\"). Session names come from tmux_panes."
+command = ["uv", "run", "--quiet", "--script", "./tmux.py", "attach", "{host}", "{session}"]
+timeout = 40
+
+[params.host]
+description = "An SSH host alias the user has, such as devbox, or \"local\" for tmux in WSL"
+
+[params.session]
+description = "The tmux session's name, the part before \":\" in tmux_panes"
