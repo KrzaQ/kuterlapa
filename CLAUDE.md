@@ -32,6 +32,9 @@ Expect the author's messages to come from dictation, with words misheard.
   is one provider, not part of the core. Inside it, only
   `backends/` depends on the system (`mlx`, `faster-whisper`); keep the
   rest shared.
+- `tools/macos/`, `tools/windows/`: the models' tools for each system
+  (TOML files and their scripts), installed into
+  `~/.local/share/kuterlapa/tools/`.
 - `config/`: example settings. `docs/`: documentation.
 - Files at run time: `~/.config/kuterlapa/` (settings),
   `~/.local/share/kuterlapa/` (recordings), `~/.local/state/kuterlapa/`

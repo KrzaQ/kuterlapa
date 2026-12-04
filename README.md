@@ -57,6 +57,7 @@ Three kinds of processes, so each part can be replaced on its own
   actions for one site (WhatsApp, Messenger), which the models find with
   `chrome_actions` and run with `chrome_do`. The tool list stays the same
   for every site; `chrome.js` describes the pack format.
+- `tools/windows/`: tools for the models on Windows. So far the clipboard.
 - `config/`: example settings.
 
 ## Requirements

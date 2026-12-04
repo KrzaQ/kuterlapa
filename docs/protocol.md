@@ -73,8 +73,17 @@ Points are screen coordinates with 0,0 in the top left corner of the main
 display. The core's MCP server offers these to the model as the
 `computer_*` tools (`core/src/computer.rs`).
 
+On Windows the model sees one monitor: the one with the window in front.
+Its coordinates have 0,0 in that monitor's top left corner, and `screen`
+captures only it. Each `screen` and `ui` picks the monitor again, and
+`click` and `scroll` use the monitor of the last one. `ui` names the
+monitor in its header when there are several, and `windows` gives each
+window's monitor, numbered left to right. `click-points` takes Windows'
+screen pixels.
+
 Key combinations: modifiers `cmd`, `ctrl`, `alt` (`option`), `shift`, and
-one key, joined with `+`. Key names: letters, digits, `Return`, `Tab`,
+one key, joined with `+`. On Windows `cmd` is Ctrl, so that the same
+mapping works on both systems, and `win` is the Windows key. Key names: letters, digits, `Return`, `Tab`,
 `Space`, `Backspace`, `Escape`, `Left`, `Right`, `Up`, `Down`, `PageUp`,
 `PageDown`, `Home`, `End`, `F1`…`F20`. Case does not matter.
 
