@@ -119,9 +119,13 @@ fn tool_list(profile: &Profile, engine: Engine, set: ToolSet) -> Option<Tools> {
         (Engine::Codex, false, true) => &["shell"],
         (Engine::Codex, false, false) => &[],
     };
+    // The models get the tools named here, never the user's own MCP
+    // servers from Claude Code's settings: Kuterlapa decides which tools a
+    // profile may use.
     Some(Tools {
-        builtin: builtin.iter().map(|s| s.to_string()).collect(),
+        builtin: Some(builtin.iter().map(|s| s.to_string()).collect()),
         servers: vec![server],
+        own_servers: false,
         permissions: Permissions::Auto,
     })
 }
