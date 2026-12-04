@@ -10,7 +10,7 @@ namespace Kuterlapa;
 /// heading, text, activity, detail, hint, help, choices, buttons,
 /// countdown, badge, frame and attention.
 ///
-/// The text is shown as it is: Markdown is not rendered yet.
+/// The text is a model's answer in Markdown (Markdown.cs).
 sealed class OverlayPanel : Panel
 {
     static readonly Color Orange = Color.FromArgb(255, 159, 10);
@@ -18,9 +18,11 @@ sealed class OverlayPanel : Panel
     static readonly Color Secondary = Color.FromArgb(170, 170, 175);
     static readonly Color Tertiary = Color.FromArgb(120, 120, 125);
     static readonly Color Selected = Color.FromArgb(60, 100, 200);
+    static readonly Color Link = Color.FromArgb(110, 170, 255);
 
     /// One piece of the panel, from top to bottom.
-    sealed record Block(string Text, Font Font, Color Color, int SpaceAfter = 6, bool Highlight = false);
+    sealed record Block(string Text, Font Font, Color Color, int SpaceAfter = 6, bool Highlight = false,
+        Markdown? Md = null);
 
     readonly List<Block> blocks = [];
     readonly System.Windows.Forms.Timer countdownTimer = new() { Interval = 33 };
@@ -45,7 +47,7 @@ sealed class OverlayPanel : Panel
         };
     }
 
-    float Width_ => 440 * scale * Dpi;
+    float Width_ => 520 * scale * Dpi;
     int Padding_ => (int)(14 * Dpi);
 
     public void SetScale(float value)
@@ -78,16 +80,22 @@ sealed class OverlayPanel : Panel
             return;
         }
         blocks.Clear();
-        Add(Str(state, "title"), F(9, FontStyle.Bold), Secondary);
-        Add(Str(state, "status"), F(9), Orange);
-        Add(Str(state, "heading"), F(16, FontStyle.Bold), Primary);
-        Add(Str(state, "text"), F(11), Primary, 8);
+        Add(Str(state, "title"), F(10, FontStyle.Bold), Secondary);
+        Add(Str(state, "status"), F(10), Orange);
+        Add(Str(state, "heading"), F(18, FontStyle.Bold), Primary);
+        var text = Str(state, "text");
+        if (text.Length > 0)
+        {
+            // Answers from a model are Markdown.
+            var md = new Markdown(text, 13 * scale, Primary, Secondary, Link, (size, style, family) => F(size / scale, style, family), Dpi);
+            blocks.Add(new Block(text, F(13), Primary, 8, Md: md));
+        }
         AddActivity(state);
         AddHelp(state);
         AddChoices(state);
         AddButtons(state);
-        Add(Str(state, "detail"), F(9), Secondary);
-        Add(Str(state, "hint"), F(8), Tertiary);
+        Add(Str(state, "detail"), F(10), Secondary);
+        Add(Str(state, "hint"), F(9), Tertiary);
 
         var badge = state.TryGetProperty("badge", out var b) && b.ValueKind == JsonValueKind.Object ? b : default;
         badgeText = badge.ValueKind == JsonValueKind.Object ? Str(badge, "text") : "";
@@ -145,13 +153,13 @@ sealed class OverlayPanel : Panel
                 case "tool":
                     var mark = Str(line, "state") switch { "done" => "✓", "failed" => "✗", _ => "⋯" };
                     var name = Str(line, "name");
-                    Add($"{mark} {name}{(text.Length > 0 ? "  " + text : "")}", F(8, family: "Consolas"), Secondary, 2);
+                    Add($"{mark} {name}{(text.Length > 0 ? "  " + text : "")}", F(9, family: "Consolas"), Secondary, 2);
                     break;
                 case "thinking":
-                    Add($"💭 {text}", F(8, FontStyle.Italic), Secondary, 2);
+                    Add($"💭 {text}", F(9, FontStyle.Italic), Secondary, 2);
                     break;
                 default:
-                    Add(text, F(8), Tertiary, 2);
+                    Add(text, F(9), Tertiary, 2);
                     break;
             }
         }
@@ -166,12 +174,12 @@ sealed class OverlayPanel : Panel
         }
         foreach (var group in groups.EnumerateArray())
         {
-            Add(Str(group, "title").ToUpperInvariant(), F(8, FontStyle.Bold), Orange, 3);
+            Add(Str(group, "title").ToUpperInvariant(), F(9, FontStyle.Bold), Orange, 3);
             if (group.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
             {
                 foreach (var row in rows.EnumerateArray())
                 {
-                    Add($"{Str(row, "keys")}   {Str(row, "text")}", F(9), Primary, 2);
+                    Add($"{Str(row, "keys")}   {Str(row, "text")}", F(11), Primary, 2);
                 }
             }
             if (blocks.Count > 0)
@@ -191,7 +199,7 @@ sealed class OverlayPanel : Panel
         foreach (var choice in choices.EnumerateArray())
         {
             i++;
-            Add($"{i}. {Str(choice, "text")}", F(10), Primary, 4, Bool(choice, "selected"));
+            Add($"{i}. {Str(choice, "text")}", F(12), Primary, 4, Bool(choice, "selected"));
         }
     }
 
@@ -202,7 +210,7 @@ sealed class OverlayPanel : Panel
             return;
         }
         var parts = buttons.EnumerateArray().Select(b => $"{Str(b, "key")} · {Str(b, "label")}").ToList();
-        Add(string.Join("     ", parts), F(9, FontStyle.Bold), Orange, 6);
+        Add(string.Join("     ", parts), F(10, FontStyle.Bold), Orange, 6);
     }
 
     const TextFormatFlags Flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
@@ -213,7 +221,8 @@ sealed class OverlayPanel : Panel
         var height = Padding_;
         foreach (var block in blocks)
         {
-            height += TextRenderer.MeasureText(block.Text, block.Font, new Size(inner, int.MaxValue), Flags).Height;
+            height += block.Md?.Measure(inner)
+                ?? TextRenderer.MeasureText(block.Text, block.Font, new Size(inner, int.MaxValue), Flags).Height;
             height += (int)(block.SpaceAfter * Dpi);
         }
         if (countdownEnds is not null)
@@ -231,6 +240,12 @@ sealed class OverlayPanel : Panel
         var y = Padding_;
         foreach (var block in blocks)
         {
+            if (block.Md is Markdown md)
+            {
+                md.Draw(g, Padding_, y, inner);
+                y += md.Measure(inner) + (int)(block.SpaceAfter * Dpi);
+                continue;
+            }
             var size = TextRenderer.MeasureText(block.Text, block.Font, new Size(inner, int.MaxValue), Flags);
             var rect = new Rectangle(Padding_, y, inner, size.Height);
             if (block.Highlight)
@@ -249,7 +264,7 @@ sealed class OverlayPanel : Panel
         }
         if (badgeText.Length > 0)
         {
-            var font = F(8, FontStyle.Bold);
+            var font = F(9, FontStyle.Bold);
             var size = TextRenderer.MeasureText(badgeText, font);
             var rect = new Rectangle(Width - Padding_ - size.Width - (int)(6 * Dpi), Padding_ - (int)(4 * Dpi),
                 size.Width + (int)(6 * Dpi), size.Height);
