@@ -59,7 +59,13 @@ def log(msg):
 
 
 def play(sound):
-    if sound:
+    if not sound:
+        return
+    if sys.platform == "win32":
+        import winsound
+
+        winsound.PlaySound(sound, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+    else:
         subprocess.Popen(["afplay", sound], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

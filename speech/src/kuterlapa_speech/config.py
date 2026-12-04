@@ -13,6 +13,7 @@ Files follow the XDG base directory layout:
 """
 
 import os
+import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +30,14 @@ STATE = _base("XDG_STATE_HOME", ".local/state")
 
 SPEECH_SOCKET = STATE / "speech.sock"
 CORE_SOCKET = STATE / "core.sock"
+
+# The system's own sounds for start, stop and errors.
+_SOUNDS = {
+    "darwin": ("/System/Library/Sounds/Tink.aiff", "/System/Library/Sounds/Pop.aiff",
+               "/System/Library/Sounds/Basso.aiff"),
+    "win32": (r"C:\Windows\Media\Speech On.wav", r"C:\Windows\Media\Speech Off.wav",
+              r"C:\Windows\Media\Windows Critical Stop.wav"),
+}.get(sys.platform, ("", "", ""))
 
 
 @dataclass
@@ -69,9 +78,9 @@ class Settings:
     replacements: str = str(CONFIG / "replacements.txt")
     recordings: str = str(DATA / "recordings")
     # Sounds at start, stop and on errors. Empty disables a sound.
-    sound_start: str = "/System/Library/Sounds/Tink.aiff"
-    sound_stop: str = "/System/Library/Sounds/Pop.aiff"
-    sound_error: str = "/System/Library/Sounds/Basso.aiff"
+    sound_start: str = _SOUNDS[0]
+    sound_stop: str = _SOUNDS[1]
+    sound_error: str = _SOUNDS[2]
 
 
 def ui_polish():
