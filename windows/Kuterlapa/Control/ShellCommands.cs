@@ -7,8 +7,10 @@ namespace Kuterlapa;
 /// The core sends them; docs/protocol.md describes them.
 ///
 /// Done here: status, frontmost, window, type, key, erase, mouse, sticks,
-/// overlay, overlay-scale, toast. The rest (the chat view and the models'
-/// computer tools) answers with an error until it exists on Windows.
+/// overlay, overlay-scale, toast, and the models' computer tools (screen,
+/// ui, press, focus-element, fill, click, click-points, scroll, apps,
+/// activate, windows, focus, desktop). The chat view answers with an
+/// error until it exists on Windows.
 ///
 /// The identifier of an application is its process name without ".exe"
 /// (chrome, WindowsTerminal): Windows has no bundle ids.
@@ -77,28 +79,72 @@ sealed class ShellCommands(OverlayPanel overlay, Toast toast, Sticks sticks, Act
                 var seconds = notice.TryGetProperty("seconds", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetDouble() : 2;
                 onUi(() => toast.Show(text, seconds));
                 return "ok";
+            case "screen":
+                return Computer.Screenshot();
+            case "ui":
+                return UiTree.List();
+            case "press":
+                return int.TryParse(argument, out var pressed) ? UiTree.Press(pressed) : $"error: bad element {argument}";
+            case "focus-element":
+                return int.TryParse(argument, out var focused) ? UiTree.Focus(focused) : $"error: bad element {argument}";
+            case "fill":
+            {
+                var parts = argument.Split(' ', 2);
+                return int.TryParse(parts[0], out var field)
+                    ? UiTree.Fill(field, parts.Length > 1 ? parts[1] : "")
+                    : "error: usage: fill <n> <text>";
+            }
+            case "click":
+            {
+                var words = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length < 2 || !Number(words[0], out var x) || !Number(words[1], out var y))
+                {
+                    return "error: usage: click <x> <y> [click|double-click|right-click]";
+                }
+                return Computer.Click(Computer.ToScreen(x, y), words.Length > 2 ? words[2] : "click");
+            }
+            case "click-points":
+            {
+                // Screen pixels, for tool scripts that know where an element is.
+                var words = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length != 2 || !Number(words[0], out var x) || !Number(words[1], out var y))
+                {
+                    return "error: usage: click-points <x> <y>";
+                }
+                return Computer.Click(new Point((int)x, (int)y), "click");
+            }
+            case "scroll":
+            {
+                var n = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(w => Number(w, out var v) ? v : double.NaN).ToArray();
+                if (n.Length != 4 || n.Any(double.IsNaN))
+                {
+                    return "error: usage: scroll <x> <y> <dx> <dy>";
+                }
+                return Computer.Scroll(Computer.ToScreen(n[0], n[1]), (int)n[2], (int)n[3]);
+            }
+            case "apps":
+                return Desktops.Apps();
+            case "activate":
+                return Desktops.Activate(argument);
+            case "windows":
+                return Desktops.List();
+            case "focus":
+                return int.TryParse(argument, out var window) ? Desktops.Focus(window) : $"error: bad window {argument}";
+            case "desktop":
+                return Desktops.Go(argument);
             case "view":
             case "view-scroll":
             case "view-work":
             case "panel-windows":
-            case "screen":
-            case "ui":
-            case "press":
-            case "focus-element":
-            case "fill":
-            case "click":
-            case "click-points":
-            case "scroll":
-            case "apps":
-            case "activate":
-            case "windows":
-            case "focus":
-            case "desktop":
                 return $"error: {verb} is not on Windows yet";
             default:
                 return $"error: unknown request {verb}";
         }
     }
+
+    static bool Number(string text, out double value) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
 
     /// The application in front: its identifier, its name and the title of
     /// its window.
