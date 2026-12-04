@@ -2,6 +2,12 @@
 #
 # Machine-specific values (a code signing identity, for example) go in
 # Makefile.local, which git ignores. See Makefile.local.example.
+#
+# On Windows the same targets come from windows/windows.mk.
+
+ifeq ($(OS),Windows_NT)
+include windows/windows.mk
+else
 
 .PHONY: help build test speech install run stop logs push hooks check-private screenshots clean
 .DEFAULT_GOAL := help
@@ -127,5 +133,7 @@ check-private: ## Check the staged changes for private text
 
 clean: ## Remove build output and the speech provider's environment
 	rm -rf .build build core/target speech/.venv
+
+endif
 
 -include Makefile.local
