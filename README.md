@@ -31,13 +31,14 @@ Three kinds of processes, so each part can be replaced on its own
   `kuterlapa status`).
 - `lejce/`: [Lejce](https://github.com/KrzaQ/lejce), a git submodule. The
   core runs the models' engines (Claude Code, pi) through it.
-- `Sources/Kuterlapa/`: the macOS shell, `Kuterlapa.app` (Swift, AppKit):
+- `shells/macos/`: the macOS shell, `Kuterlapa.app` (Swift, AppKit), in
+  `Sources/Kuterlapa/`:
   - `Input/`: game controller buttons,
   - `Output/`: keystrokes and typed text,
   - `Control/`: Unix sockets, and what the models see and do on screen,
   - `Overlay/`, `View/`: the overlay and the chat view,
   - `App/`: start-up, the core process, the menu bar icon.
-- `windows/Kuterlapa/`: the Windows shell, `Kuterlapa.exe` (C#, .NET 10).
+- `shells/windows/`: the Windows shell, `Kuterlapa.exe` (C#, .NET 10).
   It reads the controller through SDL 3, types text, presses keys, moves
   the pointer, and shows the overlay and the chat view (WebView2). The
   models see and use the screen through UI Automation.
@@ -105,7 +106,7 @@ Windows 10 or later, with Rust (cargo), the .NET 10 SDK, uv, GNU make
 (for example `winget install ezwinports.make`) and the
 WebView2 runtime, which comes with Edge. The same targets work: `make
 install`, `make run`, `make stop`, `make logs`. They run
-`windows/kuterlapa.ps1`.
+`shells/windows/kuterlapa.ps1`.
 
 `make install` quits a running Kuterlapa, installs the app in
 `%LOCALAPPDATA%\Programs\Kuterlapa` (the core in its `core\` folder: Windows

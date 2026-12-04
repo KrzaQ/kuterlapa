@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- The chat view's web page, shared with the macOS shell. -->
-    <Content Include="..\..\view\**\*" LinkBase="view" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\view\**\*" LinkBase="view" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

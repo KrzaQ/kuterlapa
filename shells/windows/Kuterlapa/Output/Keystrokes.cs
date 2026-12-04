@@ -1,7 +1,7 @@
 namespace Kuterlapa;
 
 /// A key with modifiers, for example "ctrl+shift+d" or "Return". The names
-/// are the macOS shell's (Sources/Kuterlapa/Output/Keystrokes.swift), so
+/// are the macOS shell's (shells/macos/Sources/Kuterlapa/Output/Keystrokes.swift), so
 /// that one mapping.json works on both systems.
 sealed record KeyCombo(ushort Key, bool Extended, ushort[] Modifiers)
 {

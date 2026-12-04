@@ -21,13 +21,17 @@ Expect the author's messages to come from dictation, with words misheard.
   Keep logic in the core, so that shells for other systems stay thin.
 - `core/`: the core `kuterlapa` (Rust): mapping, actions, dictation
   buffer, speech provider supervision, CLI. Shared by all systems.
-- `Sources/Kuterlapa/`: the macOS shell (Swift, one target), grouped by
-  role: `Input/` (controller), `Output/` (keys and text), `Control/` (Unix
-  sockets), `App/` (start-up, core process, menu bar), `Support/`.
-- `windows/Kuterlapa/`: the Windows shell (C#, .NET 10, WinForms), with
-  the same folders as the macOS shell. SDL 3 reads the controller.
-  The core goes in a `core\` folder next to `Kuterlapa.exe`: Windows
-  ignores case in file names.
+- `shells/`: one shell for each system.
+  - `shells/macos/`: the macOS shell (Swift package, one target in
+    `Sources/Kuterlapa/`), grouped by role: `Input/` (controller),
+    `Output/` (keys and text), `Control/` (Unix sockets), `App/` (start-up,
+    core process, menu bar), `Support/`. Its scripts (icon, screenshots)
+    are in `scripts/` there.
+  - `shells/windows/`: the Windows shell in `Kuterlapa/` (C#, .NET 10,
+    WinForms), with the same folders as the macOS shell. SDL 3 reads the
+    controller. `kuterlapa.ps1` and `windows.mk` give `make` its targets on
+    Windows. The core goes in a `core\` folder next to `Kuterlapa.exe`:
+    Windows ignores case in file names.
 - `providers/`: the providers the core starts (Python, uv): `speech/`
   (`kuterlapa-speech`), `voice/` and `embed/`. Whisper is one provider,
   not part of the core. Inside each, only `backends/` depends on the

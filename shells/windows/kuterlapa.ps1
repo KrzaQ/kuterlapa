@@ -1,5 +1,5 @@
 # Kuterlapa's tasks on Windows: what the root Makefile's targets do on
-# macOS, for `make` on Windows (windows/windows.mk calls this script).
+# macOS, for `make` on Windows (shells/windows/windows.mk calls this script).
 #
 #   kuterlapa.ps1 <task> [arguments]
 #
@@ -16,7 +16,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = Split-Path -Parent $PSScriptRoot
+$Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Build = Join-Path $Repo "build\windows"
 $Home_ = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 $State = Join-Path $(if ($env:XDG_STATE_HOME) { $env:XDG_STATE_HOME } else { Join-Path $Home_ ".local\state" }) "kuterlapa"
@@ -80,7 +80,7 @@ function Help([string[]]$Makefiles) {
 function Build {
     if (-not (Test-Path (Join-Path $Repo "lejce\Cargo.toml"))) { Invoke git @("submodule", "update", "--init", "lejce") }
     Invoke cargo @("build", "--release") (Join-Path $Repo "core")
-    Invoke dotnet @("publish", "windows\Kuterlapa", "-c", "Release", "-r", "win-x64", "--self-contained", "false",
+    Invoke dotnet @("publish", "shells\windows\Kuterlapa", "-c", "Release", "-r", "win-x64", "--self-contained", "false",
         "-o", $Build, "-nologo", "-v", "q")
     New-Item -ItemType Directory -Force (Join-Path $Build "core") | Out-Null
     Copy-Item (Join-Path $Repo "core\target\release\kuterlapa.exe") (Join-Path $Build "core\kuterlapa.exe")
@@ -88,7 +88,7 @@ function Build {
 
 function Test {
     Invoke cargo @("test") (Join-Path $Repo "core")
-    Invoke dotnet @("build", "windows\Kuterlapa", "-c", "Release", "-nologo", "-v", "q", "-o", (Join-Path $Repo "build\test"))
+    Invoke dotnet @("build", "shells\windows\Kuterlapa", "-c", "Release", "-nologo", "-v", "q", "-o", (Join-Path $Repo "build\test"))
     foreach ($provider in "speech", "voice", "embed") {
         Invoke uv @("run", "--no-project", "python", "-c",
             "import pathlib; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in pathlib.Path('src').rglob('*.py')]") (Join-Path $Repo "providers\$provider")
@@ -189,7 +189,7 @@ function CheckPrivate {
 }
 
 function Clean {
-    foreach ($dir in "build\windows", "build\test", "core\target", "windows\Kuterlapa\bin", "windows\Kuterlapa\obj") {
+    foreach ($dir in "build\windows", "build\test", "core\target", "shells\windows\Kuterlapa\bin", "shells\windows\Kuterlapa\obj") {
         $path = Join-Path $Repo $dir
         if (Test-Path $path) { Remove-Item -Recurse -Force $path }
     }

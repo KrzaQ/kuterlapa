@@ -2,7 +2,7 @@
 // .iconset folder with every size macOS needs. `iconutil` turns it into
 // an .icns file; the Makefile runs both.
 //
-//   swift scripts/make-icon.swift <output.iconset>
+//   swift shells/macos/scripts/make-icon.swift <output.iconset>
 //
 // The drawing uses a 140 x 140 design grid, scaled to each size.
 

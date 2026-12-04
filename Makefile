@@ -3,10 +3,10 @@
 # Machine-specific values (a code signing identity, for example) go in
 # Makefile.local, which git ignores. See Makefile.local.example.
 #
-# On Windows the same targets come from windows/windows.mk.
+# On Windows the same targets come from shells/windows/windows.mk.
 
 ifeq ($(OS),Windows_NT)
-include windows/windows.mk
+include shells/windows/windows.mk
 else
 
 .PHONY: help build test speech install run stop logs push hooks check-private screenshots clean
@@ -43,17 +43,17 @@ help: ## Show this help
 
 build: lejce/Cargo.toml build/AppIcon.icns ## Build the core and the macOS app, and sign build/Kuterlapa.app
 	cd core && cargo build --release
-	swift build -c release
+	swift build -c release --package-path shells/macos
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Helpers $(APP)/Contents/Resources
 	cp build/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	cp -R view $(APP)/Contents/Resources/
-	cp .build/release/Kuterlapa $(APP)/Contents/MacOS/Kuterlapa
+	cp shells/macos/.build/release/Kuterlapa $(APP)/Contents/MacOS/Kuterlapa
 	# Helpers/, not MacOS/: the default macOS file system ignores case, so
 	# "kuterlapa" next to "Kuterlapa" would overwrite the app.
 	cp core/target/release/kuterlapa $(APP)/Contents/Helpers/kuterlapa
 	sed -e 's/@BUNDLE_ID@/$(BUNDLE_ID)/' -e 's/@VERSION@/$(VERSION)/' \
-		Resources/Info.plist > $(APP)/Contents/Info.plist
+		shells/macos/Resources/Info.plist > $(APP)/Contents/Info.plist
 	codesign --force --sign '$(SIGN_IDENTITY)' --identifier '$(BUNDLE_ID).core' \
 		$(APP)/Contents/Helpers/kuterlapa
 	codesign --force --sign '$(SIGN_IDENTITY)' --identifier '$(BUNDLE_ID)' $(APP)
@@ -63,9 +63,9 @@ build: lejce/Cargo.toml build/AppIcon.icns ## Build the core and the macOS app, 
 lejce/Cargo.toml:
 	git submodule update --init lejce
 
-build/AppIcon.icns: scripts/make-icon.swift
+build/AppIcon.icns: shells/macos/scripts/make-icon.swift
 	rm -rf build/AppIcon.iconset
-	swift scripts/make-icon.swift build/AppIcon.iconset
+	swift shells/macos/scripts/make-icon.swift build/AppIcon.iconset
 	iconutil -c icns build/AppIcon.iconset -o $@
 
 test: lejce/Cargo.toml ## Run the core's tests and check that the Python providers load
@@ -117,7 +117,7 @@ stop: ## Quit the app and wait until it is gone (the core and the providers stop
 		echo "Kuterlapa did not quit in 30 s" >&2; exit 1
 
 screenshots: ## Retake docs/screenshots/ with example content (Kuterlapa must run)
-	python3 scripts/screenshots.py
+	python3 shells/macos/scripts/screenshots.py
 
 logs: ## Follow the app log
 	tail -f $(LOG_FILE)
@@ -132,7 +132,7 @@ check-private: ## Check the staged changes for private text
 	scripts/check-private.sh
 
 clean: ## Remove build output and the speech provider's environment
-	rm -rf .build build core/target providers/speech/.venv
+	rm -rf shells/macos/.build build core/target providers/speech/.venv
 
 endif
 

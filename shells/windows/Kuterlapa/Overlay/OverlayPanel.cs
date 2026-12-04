@@ -6,7 +6,7 @@ namespace Kuterlapa;
 
 /// The overlay: a panel in the top right corner of the screen, with the
 /// state the core sends (`overlay <json>`). The fields are the macOS
-/// shell's (Sources/Kuterlapa/Overlay/OverlayPanel.swift): title, status,
+/// shell's (shells/macos/Sources/Kuterlapa/Overlay/OverlayPanel.swift): title, status,
 /// heading, text, activity, detail, hint, help, choices, buttons,
 /// countdown, badge, frame and attention.
 ///

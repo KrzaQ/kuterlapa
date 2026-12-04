@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Kuterlapa;
 
 /// The Markdown of a model's answer, laid out for the overlay: the same
-/// subset as the macOS shell (Sources/Kuterlapa/Overlay/Markdown.swift).
+/// subset as the macOS shell (shells/macos/Sources/Kuterlapa/Overlay/Markdown.swift).
 /// Blocks go line by line: headings, list items, code blocks, tables.
 /// Inside a line: **bold**, *italic*, `code`, ~~struck~~ and [links](…).
 ///

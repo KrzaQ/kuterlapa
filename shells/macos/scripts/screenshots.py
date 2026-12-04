@@ -17,7 +17,8 @@ import time
 from pathlib import Path
 
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "kuterlapa"
-BASE = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
+# This file is in shells/macos/scripts/; the docs are at the top.
+BASE = Path(__file__).resolve().parents[3] / "docs" / "screenshots"
 OUT = BASE
 
 

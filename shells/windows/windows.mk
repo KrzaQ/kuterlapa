@@ -1,8 +1,8 @@
 # The Makefile's targets on Windows, where the root Makefile includes this
 # file instead of its macOS part. Windows has none of the Unix tools the
 # macOS recipes use (cp -R, ln -s, nc -U, osascript), so each target runs
-# a task of windows/kuterlapa.ps1. The recipes run in cmd, whatever sh is
-# on the PATH.
+# a task of shells/windows/kuterlapa.ps1. The recipes run in cmd, whatever
+# sh is on the PATH.
 
 SHELL := cmd.exe
 .SHELLFLAGS := /c
@@ -15,7 +15,7 @@ INSTALL_DIR ?= $(LOCALAPPDATA)\Programs\Kuterlapa
 # The git remotes that `make push` pushes main to.
 REMOTES ?= origin
 
-TASK := powershell.exe -NoProfile -ExecutionPolicy Bypass -File windows\kuterlapa.ps1
+TASK := powershell.exe -NoProfile -ExecutionPolicy Bypass -File shells\windows\kuterlapa.ps1
 
 help: ## Show this help
 	@$(TASK) help $(filter-out Makefile,$(MAKEFILE_LIST))
