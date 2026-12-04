@@ -15,11 +15,10 @@ when the pipe closes, the provider exits.
 import datetime
 import json
 import os
-import socket
 import sys
 import threading
 
-from . import backends, config
+from . import backends, config, localsocket
 
 
 def log(msg):
@@ -28,25 +27,12 @@ def log(msg):
 
 def serve(backend, settings):
     sock = config.EMBED_SOCKET
-    sock.parent.mkdir(parents=True, exist_ok=True)
-    if sock.exists():
-        sock.unlink()
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(str(sock))
-    os.chmod(sock, 0o600)
-    srv.listen(4)
+    listener = localsocket.Listener(sock)
     log(f"listening on {sock}")
     # One request at a time: the model is not shared between threads.
     while True:
-        conn, _ = srv.accept()
+        conn, line = listener.accept()
         with conn:
-            data = b""
-            while not data.endswith(b"\n"):
-                chunk = conn.recv(1 << 20)
-                if not chunk:
-                    break
-                data += chunk
-            line = data.decode("utf-8").rstrip("\n")
             verb, _, rest = line.partition(" ")
             try:
                 if verb == "embed":

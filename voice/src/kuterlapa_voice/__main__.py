@@ -27,13 +27,12 @@ import datetime
 import json
 import os
 import queue
-import socket
 import sys
 import threading
 
 import sounddevice as sd
 
-from . import backends, config
+from . import backends, config, localsocket
 from .pieces import split
 
 
@@ -48,11 +47,7 @@ def _send_states():
     while True:
         line = _states.get()
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                s.settimeout(10)
-                s.connect(str(config.CORE_SOCKET))
-                s.sendall((line + "\n").encode())
-                s.recv(1024)
+            localsocket.request(config.CORE_SOCKET, line)
         except OSError as e:
             log(f"core: {e}")
 
@@ -180,24 +175,11 @@ class Reader:
 
 def serve(reader, voices):
     sock = config.VOICE_SOCKET
-    sock.parent.mkdir(parents=True, exist_ok=True)
-    if sock.exists():
-        sock.unlink()
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(str(sock))
-    os.chmod(sock, 0o600)
-    srv.listen(4)
+    listener = localsocket.Listener(sock)
     log(f"listening on {sock}")
     while True:
-        conn, _ = srv.accept()
+        conn, line = listener.accept()
         with conn:
-            data = b""
-            while not data.endswith(b"\n"):
-                chunk = conn.recv(65536)
-                if not chunk:
-                    break
-                data += chunk
-            line = data.decode("utf-8").rstrip("\n")
             verb, _, text = line.partition(" ")
             if verb == "say":
                 reader.say(text)

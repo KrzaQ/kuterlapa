@@ -39,7 +39,6 @@ import datetime
 import json
 import os
 import queue
-import socket
 import subprocess
 import sys
 import threading
@@ -50,7 +49,7 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
-from . import backends, config
+from . import backends, config, localsocket
 from .segmenter import FRAME, RATE, Segmenter
 from .text import build_prompt, clean
 
@@ -65,11 +64,7 @@ def play(sound):
 
 
 def core_request(line):
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.settimeout(10)
-        s.connect(str(config.CORE_SOCKET))
-        s.sendall((line.replace("\n", " ") + "\n").encode())
-        return s.recv(1024).decode().strip()
+    return localsocket.request(config.CORE_SOCKET, line)
 
 
 _states = queue.Queue()
@@ -554,17 +549,11 @@ class Dictation:
 
 def serve(dictation):
     sock = config.SPEECH_SOCKET
-    sock.parent.mkdir(parents=True, exist_ok=True)
-    if sock.exists():
-        sock.unlink()
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(str(sock))
-    os.chmod(sock, 0o600)
-    srv.listen(4)
+    listener = localsocket.Listener(sock)
     log(f"listening on {sock}")
     while True:
-        conn, _ = srv.accept()
-        cmd = conn.recv(256).decode().strip()
+        conn, cmd = listener.accept()
+        cmd = cmd.strip()
         if cmd == "status":
             with conn:
                 state = "recording" if dictation.recording else "idle"
