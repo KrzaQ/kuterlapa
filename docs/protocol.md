@@ -17,6 +17,16 @@ They talk over Unix sockets in `~/.local/state/kuterlapa/` (or
 of UTF-8 text. The server answers with one line and closes the connection.
 An answer is `ok`, a status line, or `error: <message>`.
 
+On Windows, `~` is the user's profile folder. Python on Windows has no
+Unix sockets, so there a server listens on TCP at `127.0.0.1`, on a port
+the system chooses. At the socket's path it writes a file with one line:
+`<port> <token>`, where the token is 32 random hex digits. A client reads
+the file, connects to the port and sends the token as its first line,
+then the request. The server closes a connection with a wrong token
+without an answer. Only the user can read their profile folder, so the
+token keeps other users out, as the 0600 permission does on Unix.
+`core/src/socket.rs` and `localsocket.py` in each provider implement it.
+
 ## Core: `core.sock`
 
 | Request | From | Meaning |
