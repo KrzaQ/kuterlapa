@@ -7,9 +7,13 @@ connection:
                    answers {"vectors": [[...], ...]} on one line
     status         the backend's name
 
-The backend (mlx: a local model; openai: any OpenAI-compatible server) is
-set in embed.toml. The core starts the provider with a pipe on stdin;
-when the pipe closes, the provider exits.
+The backend (mlx: a local model; openai: any OpenAI-compatible server;
+remote: another machine's backend over SSH) is set in embed.toml. The
+core starts the provider with a pipe on stdin; when the pipe closes, the
+provider exits.
+
+`kuterlapa-embed serve-backend` is the other side of `remote`: it serves
+this machine's backend on stdin and stdout (backend_server.py).
 """
 
 import datetime
@@ -66,6 +70,10 @@ def main():
     # pipe in the system's code page and fail on Polish letters.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    if sys.argv[1:] == ["serve-backend"]:
+        from . import backend_server
+
+        return backend_server.serve()
     exit_when_stdin_closes()
     settings = config.load()
     log(f"loading backend {settings.backend}, model {settings.model or '(none)'}")

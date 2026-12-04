@@ -11,3 +11,9 @@ model = "~/models/Qwen3-Embedding-0.6B"  # Qwen/Qwen3-Embedding-0.6B from Huggin
 # url = "https://api.openai.com/v1"      # or http://localhost:11434/v1 (Ollama)
 # model = "text-embedding-3-small"
 # api_key_env = "OPENAI_API_KEY"         # the environment variable with the key
+
+# "remote": another machine's backend over SSH, such as a Mac with the mlx
+# backend. That machine needs kuterlapa-embed in ~/.local/bin and its own
+# embed.toml.
+# backend = "remote"
+# remote = "my-mac"                      # the host, as ssh knows it

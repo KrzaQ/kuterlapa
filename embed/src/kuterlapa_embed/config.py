@@ -18,8 +18,11 @@ EMBED_SOCKET = STATE / "embed.sock"
 
 @dataclass
 class Settings:
-    # "mlx" (a local model) or "openai" (an OpenAI-compatible server).
+    # "mlx" (a local model), "openai" (an OpenAI-compatible server) or
+    # "remote" (another machine's backend over SSH, backends/remote.py).
     backend: str = "mlx"
+    # remote: the SSH host, as ssh knows it.
+    remote: str = ""
     # mlx: the model folder (Hugging Face format), for example
     # Qwen3-Embedding-0.6B. openai: the model name on the server.
     model: str = ""
