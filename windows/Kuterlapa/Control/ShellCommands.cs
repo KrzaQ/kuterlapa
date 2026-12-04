@@ -80,7 +80,11 @@ sealed class ShellCommands(OverlayPanel overlay, Toast toast, Sticks sticks, Act
                 onUi(() => toast.Show(text, seconds));
                 return "ok";
             case "screen":
-                return Computer.Screenshot();
+                if (argument.Length == 0)
+                {
+                    return Computer.Screenshot();
+                }
+                return int.TryParse(argument, out var monitor) ? Computer.Screenshot(monitor) : $"error: bad screen {argument}";
             case "ui":
                 return UiTree.List();
             case "press":

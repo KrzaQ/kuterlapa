@@ -159,7 +159,7 @@ static class Desktops
         var (ids, current) = DesktopList();
         var lines = new List<string>
         {
-            $"Desktops: {ids.Count}, current: {current}. Screens: {Screen.AllScreens.Length}, numbered left to right",
+            $"Desktops: {ids.Count}, current: {current}. Screens: {Screen.AllScreens.Length}, numbered in columns from the left, each column from the top",
         };
         var numbered = new Dictionary<int, Window>();
         foreach (var window in AllWindows())

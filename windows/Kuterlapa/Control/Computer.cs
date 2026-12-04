@@ -51,13 +51,31 @@ static class Computer
         return (front != 0 ? Screen.FromHandle(front) : Screen.PrimaryScreen!).Bounds;
     }
 
-    /// The number of a monitor, from 1, ordered left to right and then top
-    /// to bottom, as the user sees them on the desk.
-    public static int ScreenNumber(Rectangle bounds)
+    /// The monitors as the user sees them on the desk: in columns from left
+    /// to right, each column from top to bottom; monitor n is the n-th,
+    /// from 1. Monitors stacked one above another are seldom aligned to
+    /// the pixel, so a column takes every monitor whose middle is within
+    /// half a monitor's width of the column's first.
+    static List<Rectangle> Ordered()
     {
-        var ordered = Screen.AllScreens.Select(s => s.Bounds).OrderBy(b => b.X).ThenBy(b => b.Y).ToList();
-        return ordered.IndexOf(bounds) + 1;
+        var byMiddle = Screen.AllScreens.Select(s => s.Bounds).OrderBy(b => b.X + b.Width / 2).ToList();
+        var columns = new List<List<Rectangle>>();
+        foreach (var b in byMiddle)
+        {
+            var first = columns.Count > 0 ? columns[^1][0] : Rectangle.Empty;
+            if (columns.Count > 0 && Math.Abs((b.X + b.Width / 2) - (first.X + first.Width / 2)) < first.Width / 2)
+            {
+                columns[^1].Add(b);
+            }
+            else
+            {
+                columns.Add([b]);
+            }
+        }
+        return [.. columns.SelectMany(c => c.OrderBy(b => b.Y))];
     }
+
+    public static int ScreenNumber(Rectangle bounds) => Ordered().IndexOf(bounds) + 1;
 
     /// From the model's coordinates to screen pixels.
     public static Point ToScreen(double x, double y)
@@ -85,11 +103,29 @@ static class Computer
         }
     }
 
-    /// Captures the monitor with the window in front in the model's
-    /// coordinates, as JPEG. Answers "<path> <width> <height>".
-    public static string Screenshot()
+    /// Captures a monitor in the model's coordinates, as JPEG: the one with
+    /// the window in front, or monitor `number`, which clicks then use.
+    /// Answers "<path> <width> <height>".
+    public static string Screenshot(int? number = null)
     {
-        var bounds = PickScreen();
+        Rectangle bounds;
+        if (number is int n)
+        {
+            var all = Ordered();
+            if (n < 1 || n > all.Count)
+            {
+                return $"error: no screen {n}; there are {all.Count}";
+            }
+            lock (Gate)
+            {
+                screen = all[n - 1];
+            }
+            bounds = all[n - 1];
+        }
+        else
+        {
+            bounds = PickScreen();
+        }
         var k = Scale;
         var width = (int)(bounds.Width * k);
         var height = (int)(bounds.Height * k);
