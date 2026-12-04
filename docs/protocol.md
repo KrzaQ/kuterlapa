@@ -78,8 +78,9 @@ Its coordinates have 0,0 in that monitor's top left corner, and `screen`
 captures only it. Each `screen` and `ui` picks the monitor again, and
 `click` and `scroll` use the monitor of the last one. `ui` names the
 monitor in its header when there are several, and `windows` gives each
-window's monitor, numbered left to right. `click-points` takes Windows'
-screen pixels.
+window's monitor, numbered in columns from the left, each column from
+the top. `screen <n>` captures monitor n, and clicks then use it.
+`click-points` takes Windows' screen pixels.
 
 Key combinations: modifiers `cmd`, `ctrl`, `alt` (`option`), `shift`, and
 one key, joined with `+`. On Windows `cmd` is Ctrl, so that the same
