@@ -1,6 +1,6 @@
 //! Spelled words, back to letters. Speech recognition writes "K-o-t-e-k"
 //! spoken in Polish as "K-o-ty-e-ky": the names of the letters, often
-//! changed. A table for each language (spelling/<code>.toml, built in, or
+//! changed. A table for each language (core/spelling/<code>.toml, built in, or
 //! the user's own in ~/.config/kuterlapa/spelling/) lists the names of each
 //! letter and of a few symbols; the decoder matches them, the longest
 //! names first, and reads "K jak Katarzyna" (Polish) or "K as in Kilo" as
@@ -13,7 +13,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 const BUILT_IN: [(&str, &str); 2] =
-    [("pl", include_str!("../../spelling/pl.toml")), ("en", include_str!("../../spelling/en.toml"))];
+    [("pl", include_str!("../spelling/pl.toml")), ("en", include_str!("../spelling/en.toml"))];
 
 #[derive(Deserialize, Default)]
 struct Table {
