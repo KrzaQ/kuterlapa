@@ -41,8 +41,9 @@ const TOOLS: &[(&str, &str, &str)] = &[
     ),
     (
         "computer_screen",
-        "Take a screenshot of the main screen, for what computer_ui cannot show (pictures, canvas). \
-         Its coordinates are the same as in computer_ui and computer_click.",
+        "Take a screenshot of the screen the user works on (on macOS the main screen, on Windows the \
+         monitor with the window in front), for what computer_ui cannot show (pictures, canvas). Its \
+         coordinates are the same as in computer_ui and computer_click.",
         r#"{}"#,
     ),
     (
@@ -349,13 +350,15 @@ fn text(args: &Map<String, Value>, key: &str) -> String {
 
 fn screen() -> (Vec<Value>, bool) {
     let answer = shell::send("screen");
-    let mut words = answer.split(' ');
-    let (Some(path), Some(width), Some(height)) = (words.next(), words.next(), words.next()) else {
-        return (vec![text_content(&answer)], false);
-    };
     if answer.starts_with("error") {
         return (vec![text_content(&answer)], false);
     }
+    // "<path> <width> <height>", read from the end: the path may have
+    // spaces (a Windows user name, for example).
+    let mut words = answer.rsplitn(3, ' ');
+    let (Some(height), Some(width), Some(path)) = (words.next(), words.next(), words.next()) else {
+        return (vec![text_content(&answer)], false);
+    };
     match fs::read(path) {
         Ok(bytes) => (
             vec![
