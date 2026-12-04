@@ -45,6 +45,10 @@ def serve():
     stdin = sys.stdin.buffer
     settings = config.load()
     name, backend = backends.load(settings.backend, settings.model)
+    # The first recognition loads the tokenizer and warms the GPU: seconds
+    # that the user's first piece would wait for. The other side connects
+    # in the background, so this costs nobody time.
+    backend.transcribe_scored(np.zeros(16000, dtype=np.float32), "en", "")
 
     def answer(value):
         out.write((json.dumps(value, ensure_ascii=False) + "\n").encode())
