@@ -1,0 +1,6 @@
+description = "Switch to a Windows Terminal tab: the tab, its window and Windows Terminal come to the front, so the user sees it. After that, the other terminal_* tools work on it without a target."
+command = ["uv", "run", "--quiet", "--script", "./terminal.py", "tab", "{target}"]
+timeout = 20
+
+[params.target]
+description = "The tab as window.tab from terminal_tabs, for example 2.3"

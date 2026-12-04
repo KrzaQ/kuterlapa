@@ -1,0 +1,4 @@
+description = "List Windows Terminal's windows and tabs: each tab's title; * marks the active tab of each window. Tabs are numbered window.tab."
+command = ["uv", "run", "--quiet", "--script", "./terminal.py", "tabs"]
+timeout = 20
+read_only = true

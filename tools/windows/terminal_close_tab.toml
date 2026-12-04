@@ -1,0 +1,6 @@
+description = "Close a Windows Terminal tab. Whatever runs in it stops. Name the tab explicitly, even the one in front."
+command = ["uv", "run", "--quiet", "--script", "./terminal.py", "close", "{target}"]
+timeout = 20
+
+[params.target]
+description = "The tab as window.tab from terminal_tabs, for example 2.3"

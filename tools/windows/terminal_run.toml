@@ -1,0 +1,15 @@
+description = "Run a shell command in the Windows Terminal tab in front and answer with only the output that came after it (old text in the tab is left out). It switches to the tab and brings the terminal to the front, because Windows Terminal takes typed text only there; prefer it to computer_type for terminals. Use the SSH aliases the user has (ssh <alias>); never type passwords. For a long command, give more seconds, or read the tab later with terminal_read. Only for a tab with a shell: it refuses a tab where Claude Code, tmux or another program runs (text there would go to that program). To show a tmux session use tmux_attach; for a new shell, terminal_new_tab."
+command = ["uv", "run", "--quiet", "--script", "./terminal.py", "run", "{target}", "{command}", "{seconds}"]
+timeout = 130
+
+[params.target]
+description = "Another tab, as window.tab from terminal_tabs (for example 2.3). Leave it out: the tool works on the tab in front, which the user sees. Give it only when the user named another tab."
+required = false
+
+[params.command]
+description = "The command line to run"
+
+[params.seconds]
+type = "integer"
+description = "How long to wait for output, default 10, at most 120"
+required = false

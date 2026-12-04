@@ -1,0 +1,7 @@
+description = "Open a new Windows Terminal tab in the most recent window and bring Windows Terminal to the front, and optionally run a command in it at once (for example ssh myserver, or wsl -e htop for a program in WSL). The other terminal_* tools then work on it without a target."
+command = ["uv", "run", "--quiet", "--script", "./terminal.py", "new", "{command}"]
+timeout = 20
+
+[params.command]
+description = "A command to run in the new tab"
+required = false
