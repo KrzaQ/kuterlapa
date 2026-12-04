@@ -606,6 +606,10 @@ def exit_when_stdin_closes():
 
 
 def main():
+    # The core reads this log as UTF-8. Python on Windows would write a
+    # pipe in the system's code page and fail on Polish letters.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     exit_when_stdin_closes()
     settings = config.load()
     log(f"loading backend {settings.backend or backends.default_backend()}, "
