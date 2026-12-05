@@ -163,7 +163,11 @@ function Install {
     foreach ($f in "config.toml", "mapping.json", "profiles.json", "submit.json", "speech.toml", "embed.toml",
         "dictionary.txt", "replacements.txt") {
         $target = Join-Path $Config $f
-        if (-not (Test-Path $target)) { Copy-Item (Join-Path $Repo "config\$f.example") $target }
+        # config\windows holds the examples that differ on Windows (key
+        # names, application names).
+        $example = Join-Path $Repo "config\windows\$f.example"
+        if (-not (Test-Path $example)) { $example = Join-Path $Repo "config\$f.example" }
+        if (-not (Test-Path $target)) { Copy-Item $example $target }
     }
     # Start at login, as the macOS app's login item does.
     Set-ItemProperty -Path $RunKey -Name "Kuterlapa" -Value ('"' + (Join-Path $InstallDir "Kuterlapa.exe") + '"')

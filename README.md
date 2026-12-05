@@ -113,7 +113,10 @@ install`, `make run`, `make stop`, `make logs`. They run
 ignores case, so `kuterlapa.exe` next to `Kuterlapa.exe` would overwrite
 it), copies the `kuterlapa` command into `~\.local\bin`, installs
 `kuterlapa-speech` and `kuterlapa-embed` with `uv tool`, copies the tools
-and the example settings, and starts Kuterlapa at login. A Kuterlapa that
+and the example settings, and starts Kuterlapa at login. Examples that
+differ on Windows come from `config/windows/`: there the D-pad's left and
+right move between virtual desktops (`ctrl+win+Left` and
+`ctrl+win+Right`). A Kuterlapa that
 ran before starts again. Windows needs no permissions for it, but it
 keeps programs that run as administrator out of reach of programs that do
 not.
@@ -149,7 +152,8 @@ All in `~/.config/kuterlapa/`:
   (`"X double"`) and a hold (`"Y hold"`); only buttons that have them wait
   to tell the gestures apart. `"modes"` holds layers that change some
   buttons: one per application (`"apps"`: bundle ids, such as
-  `com.googlecode.iterm2`), and `"options"`. The `"mode"` action (L in the
+  `com.googlecode.iterm2`, or on Windows program names, such as
+  `WindowsTerminal`), and `"options"`. The `"mode"` action (L in the
   example) goes from the general mode to the layer of the application in
   front, then to the options, and back; the overlay says which mode is on,
   and the help shows the buttons of the current mode. `"LeftStick"` and `"RightStick"` take

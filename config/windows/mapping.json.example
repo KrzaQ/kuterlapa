@@ -1,0 +1,51 @@
+{
+  "X": "dictate",
+  "X double": "draft",
+  "Y": "chat",
+  "A": "finish-dictation|Return",
+  "B": "erase-dictation|Escape",
+  "L": "mode",
+  "R3": "click",
+  "R3 hold": "double-click",
+  "Up": "PageUp",
+  "Down": "PageDown",
+  "Left": "ctrl+win+Left",
+  "Right": "ctrl+win+Right",
+  "LeftStick": "scroll",
+  "RightStick": "mouse",
+  "Y double": "command",
+  "Y hold": "voice-toggle",
+  "+": "new-conversation",
+  "-": "voice-stop",
+  "- hold": "microphone",
+  "- double": "narrator-voice",
+  "R": "click",
+  "R hold": "right-click",
+  "+ double": "help",
+  "Share double": "help",
+  "Share hold": "lock",
+  "+ hold": "sessions",
+  "Share": "view",
+  "modes": {
+    "Terminal": {
+      "apps": [
+        "WindowsTerminal"
+      ],
+      "Left": "ctrl+shift+Tab",
+      "Right": "ctrl+Tab"
+    },
+    "Chrome": {
+      "apps": [
+        "chrome"
+      ],
+      "Left": "ctrl+shift+Tab",
+      "Right": "ctrl+Tab"
+    },
+    "options": {
+      "Left": "previous-profile",
+      "Right": "next-profile",
+      "Up": "recall",
+      "Down": "usage"
+    }
+  }
+}
