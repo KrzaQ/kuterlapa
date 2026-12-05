@@ -1,0 +1,4 @@
+description = "List Google Chrome's windows and their tabs (title and address); * marks the active tab. Tabs are numbered window.tab, for example 2.5."
+command = ["uv", "run", "--quiet", "--script", "./chrome.py", "tabs"]
+timeout = 20
+read_only = true

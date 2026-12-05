@@ -157,8 +157,17 @@ function Install {
     Invoke uv @("tool", "install", "--force", "--reinstall", ".\providers\embed")
     $tools = Join-Path $Data "tools"
     New-Item -ItemType Directory -Force $tools | Out-Null
+    # Site packs that a newer version no longer has go too.
+    $sites = Join-Path $tools "sites"
+    if (Test-Path $sites) { Remove-Item -Recurse -Force $sites }
     Copy-Item (Join-Path $Repo "tools\windows\*") $tools -Recurse -Force
     Copy-Item (Join-Path $Repo "tools\shared\*") $tools -Recurse -Force
+    # The Chrome extension's native host: Chrome finds its manifest through
+    # this key. The user loads the extension itself (tools\chrome\extension)
+    # in each Chrome profile.
+    $chromeHost = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\kuterlapa.chrome"
+    New-Item -Force $chromeHost | Out-Null
+    Set-ItemProperty -Path $chromeHost -Name "(default)" -Value (Join-Path $tools "chrome\kuterlapa.chrome.json")
     New-Item -ItemType Directory -Force $Config | Out-Null
     foreach ($f in "config.toml", "mapping.json", "profiles.json", "submit.json", "speech.toml", "embed.toml",
         "dictionary.txt", "replacements.txt") {

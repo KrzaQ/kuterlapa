@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Kuterlapa",
+  "version": "0.1.0",
+  "description": "Lets Kuterlapa's models see and use Chrome's tabs and pages, through Kuterlapa's native host.",
+  "minimum_chrome_version": "135",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr9umEkvQJRa81mT2vsGvmKEZtqy5PC4bJbPJt1IWX4sGTMHvmJ6bEgFML/taaWSW2pcJ1dybas8eGWG+zdG6etZmF4mM8UUjHy6xI2QT6XMYWSoAh8AfIzAG251vdA9KBhbYYtxlBaj/xYVgu3GVQpm1rHfjp9uv1kEVHGTDfJz72jj4y44P6uz/VY9wOrbVM16zYE2Z1kSXNaRbFW/GX8GlreCTJv0PJ26vF+0UV21LuZQ/indJ5RTeHEx4O+ZuYU93k2JvL7FB28swC4QDmZDPeZ3oPkIGWWlq3Pc0hTLuYkvIrSGnR/1rLgBhK9Z2Yakbr1hxPc8HWpeS4ZBnWQIDAQAB",
+  "permissions": ["tabs", "scripting", "userScripts", "nativeMessaging", "storage", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" }
+}

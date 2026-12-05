@@ -1,0 +1,18 @@
+description = "Put text into a text field of a Chrome page, by its number from chrome_fields, as typing would (the page notices it). It then reads the field back and answers what it shows, or an error when the page did not take the text. After the page changed (a new step, a dialog), list the fields again: numbers change. For checkboxes, radio buttons and buttons use chrome_click. With submit = \"submit\", also send the field's form (like pressing Enter). It refuses password fields: use keepass_type, or the user types them. Never fill card numbers or other secrets."
+command = ["uv", "run", "--quiet", "--script", "./chrome.py", "fill", "{target}", "{field}", "{text}", "{submit}"]
+timeout = 20
+
+[params.target]
+description = "Another tab, as window.tab from chrome_tabs (for example 2.3). Leave it out: the tool works on the active tab of the front window, which the user sees. Give it only when the user named another tab."
+required = false
+
+[params.field]
+type = "integer"
+description = "The field's number from chrome_fields"
+
+[params.text]
+description = "The text to put in"
+
+[params.submit]
+description = "\"submit\" to send the form afterwards"
+required = false

@@ -53,17 +53,21 @@ Three kinds of processes, so each part can be replaced on its own
   with the OpenAI embeddings API.
 - `view/`: the chat view, a web page inside the app (marked, KaTeX and
   highlight.js are included, so it works offline).
-- `tools/macos/`: tools for the models on macOS: Chrome tabs and profiles,
-  iTerm tabs, bookmark and history search, the clipboard, tmux, KeePassXC. `tools/macos/sites/` holds site packs:
-  actions for one site (WhatsApp, Messenger), which the models find with
-  `chrome_actions` and run with `chrome_do`. The tool list stays the same
-  for every site; `chrome.js` describes the pack format.
-- `tools/windows/`: tools for the models on Windows: the clipboard, and
+- `tools/macos/`: tools for the models on macOS: Chrome tabs and pages
+  (`chrome.js`, through AppleScript), iTerm tabs, the clipboard,
+  KeePassXC.
+- `tools/windows/`: tools for the models on Windows: the clipboard,
   Windows Terminal through UI Automation (`terminal.py`), with the
-  terminal of the current virtual desktop first.
+  terminal of the current virtual desktop first, and Chrome tabs and pages
+  (`chrome.py`), through Kuterlapa's Chrome extension and its native host
+  (`chrome/`).
 - `tools/shared/`: tools for both systems: tmux and Claude Code in tmux
   panes, here or on hosts over SSH (`tmux.py`; on Windows, "local" is
-  tmux in WSL).
+  tmux in WSL), and Chrome bookmark, history and profile search
+  (`chrome_data.py`). `tools/shared/sites/` holds site packs: actions for
+  one site (WhatsApp, Messenger), which the models find with
+  `chrome_actions` and run with `chrome_do`. The tool list stays the same
+  for every site; `tools/macos/chrome.js` describes the pack format.
 - `config/`: example settings.
 
 ## Requirements
@@ -120,6 +124,14 @@ right move between virtual desktops (`ctrl+win+Left` and
 ran before starts again. Windows needs no permissions for it, but it
 keeps programs that run as administrator out of reach of programs that do
 not.
+
+The Chrome tools need Kuterlapa's Chrome extension, which Chrome lets
+only the user install: once in each Chrome profile, open
+`chrome://extensions`, turn on Developer mode, choose Load unpacked and
+the folder `~\.local\share\kuterlapa\tools\chrome\extension`, then
+turn on Allow user scripts in the extension's details (for site packs).
+`make install` registers the extension's native host. Bookmark, history
+and profile search and `chrome_open` work without the extension.
 
 Speech and embeddings can run on another machine over SSH: see `backend =
 "remote"` in `config/speech.toml.example` and `config/embed.toml.example`.

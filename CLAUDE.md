@@ -37,8 +37,11 @@ Expect the author's messages to come from dictation, with words misheard.
   not part of the core. Inside each, only `backends/` depends on the
   system (`mlx`, `faster-whisper`); keep the rest shared.
 - `tools/macos/`, `tools/windows/`: the models' tools for each system
-  (TOML files and their scripts); `tools/shared/`: scripts both use
-  (tmux.py). All are installed into `~/.local/share/kuterlapa/tools/`.
+  (TOML files and their scripts); `tools/shared/`: what both use
+  (tmux.py, chrome_data.py, the site packs in `sites/`). All are installed
+  into `~/.local/share/kuterlapa/tools/`. On Windows the Chrome tools go
+  through a Chrome extension and its native host (`tools/windows/chrome/`);
+  their answers follow the macOS `chrome.js`, so keep the two in step.
 - `config/`: example settings. `docs/`: documentation.
 - Files at run time: `~/.config/kuterlapa/` (settings),
   `~/.local/share/kuterlapa/` (recordings), `~/.local/state/kuterlapa/`

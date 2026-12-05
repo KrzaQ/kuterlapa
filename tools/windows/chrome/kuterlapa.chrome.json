@@ -1,0 +1,7 @@
+{
+  "name": "kuterlapa.chrome",
+  "description": "Kuterlapa's link to Chrome",
+  "path": "host.cmd",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://ammjmfkoacfdoaheahegbglmoccanbfo/"]
+}
