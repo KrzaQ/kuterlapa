@@ -6,6 +6,7 @@
 
     chrome_data.py bookmarks <query> [profile] [limit]
     chrome_data.py history <query> [profile] [limit]
+    chrome_data.py profiles
 
 The query comes from speech recognition, so it may be misheard: each word
 matches a word of a title or address that contains it, or one that sounds
@@ -18,6 +19,7 @@ the file is opened read-only as immutable, which needs no lock.
 """
 
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -26,7 +28,10 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from pathlib import Path
 
-CHROME = Path.home() / "Library/Application Support/Google/Chrome"
+if sys.platform == "win32":
+    CHROME = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "Google/Chrome/User Data"
+else:
+    CHROME = Path.home() / "Library/Application Support/Google/Chrome"
 # History rows read, newest first: enough for months, still fast.
 HISTORY_ROWS = 50000
 
@@ -41,7 +46,7 @@ def norm(text: str) -> str:
 def profiles() -> dict[str, str]:
     """Folder → the profile's name, as Chrome shows it."""
     try:
-        state = json.loads((CHROME / "Local State").read_text())
+        state = json.loads((CHROME / "Local State").read_text(encoding="utf-8"))
         return {d: info.get("name", d) for d, info in state["profile"]["info_cache"].items()}
     except (OSError, KeyError, ValueError):
         return {"Default": "Default"}
@@ -82,7 +87,7 @@ def score(query: list[str], text: str) -> float:
 
 def bookmarks(folder: str):
     try:
-        data = json.loads((CHROME / folder / "Bookmarks").read_text())
+        data = json.loads((CHROME / folder / "Bookmarks").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
     def walk(node, path):
@@ -99,7 +104,7 @@ def history(folder: str):
     path = CHROME / folder / "History"
     if not path.exists():
         return
-    db = sqlite3.connect(f"file:{path}?immutable=1", uri=True)
+    db = sqlite3.connect(f"{path.as_uri()}?immutable=1", uri=True)
     try:
         rows = db.execute(
             "SELECT title, url, visit_count, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT ?",
@@ -146,6 +151,9 @@ def search(kind: str, query: str, profile: str, limit: int) -> str:
 
 def main(argv: list[str]) -> int:
     args = [a for a in argv[1:]]
+    if args[:1] == ["profiles"]:
+        print("\n".join(profiles().values()))
+        return 0
     if len(args) < 2 or args[0] not in ("bookmarks", "history"):
         print(__doc__.strip())
         return 2
@@ -160,4 +168,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # Windows writes pipes in its code page; the core reads UTF-8.
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

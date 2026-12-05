@@ -139,7 +139,7 @@ All in `~/.config/kuterlapa/`:
 - `tools/*.toml`: your own tools for the models. A session's own tools are
   in its `tools/` folder.
 - `sites/<pack>/site.json`: your own site packs, in the format of
-  `tools/macos/sites/`. A pack replaces a built-in one of the same folder
+  `tools/shared/sites/`. A pack replaces a built-in one of the same folder
   name.
 - `sessions/<name>/`: a session's `context.md` (what the model should
   know) and `session.toml` (`folder`: the project folder the model runs in).
