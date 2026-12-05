@@ -129,7 +129,11 @@ function Run {
     # An app that is still quitting would make the new one exit at once
     # (one Kuterlapa at a time): wait for it to be gone.
     for ($i = 0; $i -lt 150 -and (Running); $i++) { Start-Sleep -Milliseconds 200 }
-    Start-Process -FilePath $app
+    # Through Explorer, as from the Start menu: a program started from this
+    # one would stay in its job object, and the program that ran make (an
+    # editor, an assistant's terminal) may close that job and end
+    # Kuterlapa with it.
+    Start-Process -FilePath "explorer.exe" -ArgumentList ('"' + $app + '"')
 }
 
 function Install {
@@ -142,6 +146,12 @@ function Install {
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
     # The command-line client, next to the providers that uv installs.
     Copy-Item (Join-Path $InstallDir "core\kuterlapa.exe") (Join-Path $BinDir "kuterlapa.exe") -Force
+    # The providers' environments go outside AppData. A packaged (MSIX) app,
+    # such as an assistant whose terminal runs make, writes to
+    # AppData\Roaming in its own private copy of that folder. uv's default
+    # folder for tools is there, and a Kuterlapa started at login would not
+    # find the Python that the providers' programs point to.
+    $env:UV_TOOL_DIR = Join-Path $Home_ ".local\share\uv\tools"
     # The voice provider waits: it has no backend for Windows yet.
     Invoke uv @("tool", "install", "--force", "--reinstall", ".\providers\speech")
     Invoke uv @("tool", "install", "--force", "--reinstall", ".\providers\embed")
