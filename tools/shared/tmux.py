@@ -71,11 +71,11 @@ class Fail(Exception):
 def tmux(host: str, *args: str, script: str | None = None) -> str:
     """Runs tmux here or on the host; or a shell script on the host."""
     if host in LOCAL:
-        command = ["/bin/sh", "-c", script] if script else ["tmux", *args]
+        command = ["/bin/sh", "-c", script] if script else ["tmux", "-u", *args]
         if WINDOWS:
             command = ["wsl.exe", "-e", *command]
     else:
-        remote = script if script else " ".join(shlex.quote(a) for a in ["tmux", *args])
+        remote = script if script else " ".join(shlex.quote(a) for a in ["tmux", "-u", *args])
         command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host, remote]
     # UTF-8 whatever the system's code page: panes show Polish letters and
     # Claude Code's signs.
