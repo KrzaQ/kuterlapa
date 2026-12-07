@@ -24,7 +24,7 @@ use crate::memory;
 use crate::profiles::Current;
 use crate::sessions;
 use crate::store::{Message, Store};
-use crate::{engines, paths, shell, speech, voice};
+use crate::{engines, front, paths, shell, speech, voice};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -269,6 +269,9 @@ impl Chat {
         let profile = self.profiles.get();
         let voice = self.state.lock().unwrap().voice;
         let system = system_prompt(mode, &session, voice);
+        // What the user looks at while asking: the model needs it to know
+        // where a command without a place belongs.
+        let front = front::describe();
         let progress = |activity: &Activity| {
             self.state.lock().unwrap().activity = Some(activity.clone());
             self.show();
@@ -282,20 +285,20 @@ impl Chat {
             Mode::Conversation => {
                 let conversation = self.store.current_conversation(&session.name)?;
                 let history = self.store.messages(conversation, HISTORY)?;
-                self.store.add_message(conversation, "user", question, None, None)?;
+                self.store.add_message(conversation, "user", question, None, None, front.as_deref())?;
                 crate::view::changed();
                 let answer =
-                    engines::complete_in(&profile, &system, &with_history(&history, question), session.folder.as_deref(), Some(&session.name), &progress);
+                    engines::complete_in(&profile, &system, &with_history(&history, question, front.as_deref()), session.folder.as_deref(), Some(&session.name), &progress);
                 let answer = match answer {
                     Ok(answer) => answer,
                     Err(e) => {
                         let text = unfinished(&e, self.state.lock().unwrap().activity.as_ref());
-                        self.store.add_message(conversation, "assistant", &text, Some(&profile.name), work().as_deref())?;
+                        self.store.add_message(conversation, "assistant", &text, Some(&profile.name), work().as_deref(), None)?;
                         crate::view::changed();
                         return Err(e);
                     }
                 };
-                self.store.add_message(conversation, "assistant", &answer, Some(&profile.name), work().as_deref())?;
+                self.store.add_message(conversation, "assistant", &answer, Some(&profile.name), work().as_deref(), None)?;
                 Ok((answer, None))
             }
             Mode::Command => {
@@ -303,20 +306,20 @@ impl Chat {
                     Some(t) => self.store.thread(t)?,
                     None => Vec::new(),
                 };
-                let thread = self.store.add_command(thread, Some(&session.name), "user", question, None, None)?;
+                let thread = self.store.add_command(thread, Some(&session.name), "user", question, None, None, front.as_deref())?;
                 crate::view::changed();
                 let answer =
-                    engines::complete_in(&profile, &system, &with_history(&history, question), session.folder.as_deref(), Some(&session.name), &progress);
+                    engines::complete_in(&profile, &system, &with_history(&history, question, front.as_deref()), session.folder.as_deref(), Some(&session.name), &progress);
                 let answer = match answer {
                     Ok(answer) => answer,
                     Err(e) => {
                         let text = unfinished(&e, self.state.lock().unwrap().activity.as_ref());
-                        self.store.add_command(Some(thread), Some(&session.name), "assistant", &text, Some(&profile.name), work().as_deref())?;
+                        self.store.add_command(Some(thread), Some(&session.name), "assistant", &text, Some(&profile.name), work().as_deref(), None)?;
                         crate::view::changed();
                         return Err(e);
                     }
                 };
-                self.store.add_command(Some(thread), Some(&session.name), "assistant", &answer, Some(&profile.name), work().as_deref())?;
+                self.store.add_command(Some(thread), Some(&session.name), "assistant", &answer, Some(&profile.name), work().as_deref(), None)?;
                 Ok((answer, Some(thread)))
             }
         }
@@ -682,7 +685,12 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
          to sesja w aktywnej karcie iTerma (tmux_do bez hosta), a „wejdź / zaloguj się do sesji X” \
          otwiera ją tmux_attach, nigdy iterm_run ani iterm_new_tab z ręcznie wpisanym poleceniem. Gdy nie wiadomo, czy chodzi o sesję tmuxa, czy o logowanie gdzie \
          indziej (na przykład RDP), zapytaj. Hasła nigdy nie wpisuj w poleceniach. Gdy nie masz \
-         narzędzia do prośby, powiedz to wprost."
+         narzędzia do prośby, powiedz to wprost. \
+         Przy każdej wiadomości użytkownika jest w nawiasie, co miał wtedy na wierzchu: aplikację i to, co \
+         w niej widać (kartę, sesję tmuxa). Polecenie bez wskazanego miejsca („zrób kompakt”, „zamknij \
+         to”, „wpisz …”) dotyczy tego, co użytkownik ma na wierzchu teraz, a nie miejsca, w którym \
+         pracowałeś wcześniej. Gdy od poprzedniej wiadomości to się zmieniło i nie wiesz, gdzie ma \
+         zadziałać polecenie, zapytaj (ask_user): lepiej zapytać, niż zrobić coś w złym miejscu."
     } else {
         "You are the assistant in Kuterlapa. The user works by voice: the user dictates, and speech \
          recognition is sometimes not accurate, so guess the meaning. Answer briefly and to the point, \
@@ -718,7 +726,13 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
          X\" opens it with tmux_attach, never with iterm_run or iterm_new_tab and a command typed by \
          hand. When it is not clear whether the user means a tmux session or a login somewhere else \
          (for example RDP), ask. Never type a password in commands. When you do not have a tool for \
-         a request, say so directly."
+         a request, say so directly. \
+         Each message from the user has, in brackets, what was in front when the user wrote it: the \
+         application and what it shows (the tab, the tmux session). A command that names no place \
+         (\"do a compact\", \"close it\", \"type …\") is for what the user has in front now, not for \
+         the place where you worked before. When that changed since the previous message and you do \
+         not know where the command belongs, ask (ask_user): it is better to ask than to act in the \
+         wrong place."
     });
     // The prompt names macOS's terminal; on Windows, Windows Terminal's.
     let mut p = crate::platform::names(&p);
@@ -776,11 +790,20 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
     p
 }
 
-fn with_history(history: &[Message], question: &str) -> String {
-    if history.is_empty() {
-        return question.to_string();
-    }
+fn with_history(history: &[Message], question: &str, front: Option<&str>) -> String {
     let polish = crate::ui::polish();
+    // "[na wierzchu: iTerm, tab …]": what the user saw when they wrote.
+    let seen = |front: Option<&str>| match front {
+        Some(f) if polish => format!(" [na wierzchu: {f}]"),
+        Some(f) => format!(" [in front: {f}]"),
+        None => String::new(),
+    };
+    if history.is_empty() {
+        return match front {
+            Some(_) => format!("{}\n\n{question}", seen(front).trim_start()),
+            None => question.to_string(),
+        };
+    }
     let mut text = String::from(if polish { "Dotychczasowa rozmowa:\n\n" } else { "The conversation so far:\n\n" });
     for m in history {
         let who = match (m.role == "user", polish) {
@@ -789,12 +812,12 @@ fn with_history(history: &[Message], question: &str) -> String {
             (true, false) => "User",
             (false, false) => "Assistant",
         };
-        text.push_str(&format!("{who}: {}\n\n", m.text));
+        text.push_str(&format!("{who}{}: {}\n\n", seen(m.front.as_deref()), m.text));
     }
     if polish {
-        text.push_str(&format!("Nowa wiadomość użytkownika:\n{question}"));
+        text.push_str(&format!("Nowa wiadomość użytkownika{}:\n{question}", seen(front)));
     } else {
-        text.push_str(&format!("The new message from the user:\n{question}"));
+        text.push_str(&format!("The new message from the user{}:\n{question}", seen(front)));
     }
     text
 }

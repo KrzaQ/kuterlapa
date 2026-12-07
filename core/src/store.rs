@@ -101,6 +101,8 @@ fn full_message(r: &rusqlite::Row) -> rusqlite::Result<FullMessage> {
 pub struct Message {
     pub role: String,
     pub text: String,
+    /// What the user saw when they wrote it (user messages only).
+    pub front: Option<String>,
 }
 
 impl Store {
@@ -111,13 +113,16 @@ impl Store {
         let db = Connection::open(&path).with_context(|| format!("opening {}", path.display()))?;
         db.execute_batch(SCHEMA)?;
         // Added later: what the model did for an answer (JSON: tokens,
-        // seconds, tool calls), for the chat view.
+        // seconds, tool calls), for the chat view; and what the user saw
+        // when they asked (the application in front and what it showed).
         for table in ["messages", "commands"] {
-            let has: bool = db
-                .prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'work'"))?
-                .exists([])?;
-            if !has {
-                db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN work TEXT"))?;
+            for column in ["work", "front"] {
+                let has: bool = db
+                    .prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = '{column}'"))?
+                    .exists([])?;
+                if !has {
+                    db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} TEXT"))?;
+                }
             }
         }
         db.execute(
@@ -161,11 +166,12 @@ impl Store {
         text: &str,
         profile: Option<&str>,
         work: Option<&str>,
+        front: Option<&str>,
     ) -> Result<()> {
         let db = self.db.lock().unwrap();
         db.execute(
-            "INSERT INTO messages (conversation, role, text, profile, work) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![conversation, role, text, profile, work],
+            "INSERT INTO messages (conversation, role, text, profile, work, front) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![conversation, role, text, profile, work, front],
         )?;
         db.execute("UPDATE conversations SET updated = datetime('now') WHERE id = ?1", params![conversation])?;
         Ok(())
@@ -175,11 +181,11 @@ impl Store {
     pub fn messages(&self, conversation: i64, limit: usize) -> Result<Vec<Message>> {
         let db = self.db.lock().unwrap();
         let mut stmt = db.prepare(
-            "SELECT role, text FROM (SELECT id, role, text FROM messages WHERE conversation = ?1
+            "SELECT role, text, front FROM (SELECT id, role, text, front FROM messages WHERE conversation = ?1
              ORDER BY id DESC LIMIT ?2) ORDER BY id",
         )?;
         let rows = stmt.query_map(params![conversation, limit as i64], |r| {
-            Ok(Message { role: r.get(0)?, text: r.get(1)? })
+            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)? })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -312,12 +318,13 @@ impl Store {
         text: &str,
         profile: Option<&str>,
         work: Option<&str>,
+        front: Option<&str>,
     ) -> Result<i64> {
         let db = self.db.lock().unwrap();
         db.execute(
-            "INSERT INTO commands (thread, context_session, role, text, profile, work)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![thread.unwrap_or(0), session, role, text, profile, work],
+            "INSERT INTO commands (thread, context_session, role, text, profile, work, front)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![thread.unwrap_or(0), session, role, text, profile, work, front],
         )?;
         let id = db.last_insert_rowid();
         let thread = thread.unwrap_or(id);
@@ -329,8 +336,10 @@ impl Store {
 
     pub fn thread(&self, thread: i64) -> Result<Vec<Message>> {
         let db = self.db.lock().unwrap();
-        let mut stmt = db.prepare("SELECT role, text FROM commands WHERE thread = ?1 ORDER BY id")?;
-        let rows = stmt.query_map(params![thread], |r| Ok(Message { role: r.get(0)?, text: r.get(1)? }))?;
+        let mut stmt = db.prepare("SELECT role, text, front FROM commands WHERE thread = ?1 ORDER BY id")?;
+        let rows = stmt.query_map(params![thread], |r| {
+            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)? })
+        })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 }

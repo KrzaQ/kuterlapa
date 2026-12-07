@@ -28,6 +28,7 @@ mod draft;
 mod embed;
 mod engines;
 mod export;
+mod front;
 mod gestures;
 mod help;
 mod hooks;
