@@ -12,7 +12,7 @@ dependencies = [
 
 # One extra per recognition backend; install the one for your system.
 [project.optional-dependencies]
-mlx = ["mlx-audio>=0.6.1"]
+mlx = ["mlx-audio>=0.6.10"]
 faster-whisper = ["faster-whisper>=1.1"]
 
 [project.scripts]

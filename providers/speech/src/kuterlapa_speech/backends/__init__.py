@@ -8,17 +8,25 @@ Each backend module has:
     DEFAULT_MODEL           the model to use when speech.toml names none
     load(model) -> Backend  load the model once
 and a Backend has:
+    detect(audio, allowed) -> {language: probability}
     transcribe(audio, language, prompt) -> str
+    transcribe_scored(audio, language, prompt) -> (str, score)
+                            the score compares readings of one piece in
+                            different languages: higher is surer
+    picks_language          optional, True: the model finds the language
+                            itself, so the provider reads each piece once
+                            with language None and does not call detect
 where audio is mono float32 numpy data at 16 kHz.
 
 "remote" is not a model on this machine: it sends the audio to another
 machine's backend over SSH (remote.py).
 """
 
+import importlib.util
 import platform
 import sys
 
-BACKENDS = ("mlx", "faster-whisper", "remote")
+BACKENDS = ("mlx", "faster-whisper", "cohere", "remote")
 
 
 def default_backend():
@@ -26,6 +34,31 @@ def default_backend():
     if sys.platform == "darwin" and platform.machine() == "arm64":
         return "mlx"
     return "faster-whisper"
+
+
+def available(remote=""):
+    """The backends this installation can load: their packages are there
+    (and "remote" has a host)."""
+    def has(package):
+        try:
+            return importlib.util.find_spec(package) is not None
+        except (ImportError, ValueError):
+            return False
+
+    names = []
+    if has("mlx_audio"):
+        names += ["mlx", "cohere"]
+    if has("faster_whisper"):
+        names.append("faster-whisper")
+    if remote:
+        names.append("remote")
+    return names
+
+
+def model_for(name, settings):
+    """The model setting of backend `name`: `cohere_model` for Cohere,
+    `model` for the Whisper backends."""
+    return settings.cohere_model if name == "cohere" else settings.model
 
 
 def load(name, model, remote=""):
@@ -39,6 +72,8 @@ def load(name, model, remote=""):
         from . import mlx as module
     elif name == "faster-whisper":
         from . import faster_whisper as module
+    elif name == "cohere":
+        from . import cohere as module
     else:
         raise SystemExit(f"unknown speech backend {name!r}; choose one of {', '.join(BACKENDS)}")
     return name, module.load(model or module.DEFAULT_MODEL)

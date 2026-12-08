@@ -1,9 +1,15 @@
 # Settings of kuterlapa-speech. Copy to ~/.config/kuterlapa/speech.toml.
 # Every setting is optional; the values below are the defaults.
 
-# Recognition backend: "mlx" (Apple Silicon Macs) or "faster-whisper"
-# (Linux, Windows; NVIDIA GPU or CPU). Empty: chosen for this computer.
-# Install the matching extra: kuterlapa-speech[mlx] or [faster-whisper].
+# Recognition backend: "mlx" (Whisper, Apple Silicon Macs) or
+# "faster-whisper" (Whisper on Linux, Windows; NVIDIA GPU or CPU). Empty:
+# chosen for this computer. Install the matching extra:
+# kuterlapa-speech[mlx] or [faster-whisper].
+# "cohere" is Cohere Transcribe 2 through MLX (the mlx extra). It takes no
+# prompt (prompt_intro, dictionaries and earlier text do nothing; only
+# replacements.txt applies), drops fillers, and finds the language itself,
+# also when two are mixed. Kuterlapa's "speech-backend" action and its
+# model's speech_backend tool change this line.
 # "remote" records here and lets another machine recognize, over SSH:
 #   backend = "remote"
 #   remote = "my-mac"       # the host, as ssh knows it
@@ -11,9 +17,14 @@
 # speech.toml; `model` here does not matter then.
 backend = ""
 
-# A model id or a local folder with a model for the backend. Empty: the
-# backend's default, Whisper large-v3-turbo.
+# A model id or a local folder with a model for the Whisper backends.
+# Empty: Whisper large-v3-turbo.
 model = ""
+
+# The same for "cohere": CohereLabs/cohere-transcribe-2.0 (2B, the
+# default) or CohereLabs/cohere-transcribe-2.0-nano (450M, faster), or a
+# local folder with one of them.
+cohere_model = ""
 
 # Language of the speech (ISO 639-1 code). Empty: Whisper detects it in
 # each piece. Setting it is faster and more exact, for example:

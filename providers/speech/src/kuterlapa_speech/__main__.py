@@ -1,6 +1,7 @@
 """kuterlapa-speech: a speech provider for Kuterlapa, with local Whisper.
 
-The recognition backend (MLX, faster-whisper) is a setting; see backends/.
+The recognition backend (Whisper through MLX or faster-whisper, Cohere
+Transcribe 2) is a setting; see backends/.
 
 It implements the speech protocol (docs/protocol.md). It keeps the model in
 memory and listens on ~/.local/state/kuterlapa/speech.sock. Requests, one
@@ -19,6 +20,12 @@ line per connection:
     devices  the microphones, as JSON: {"system": <the system's default
              input>, "chosen": <the chosen one, "" to follow the system>,
              "inputs": [<names>]}
+    backends the recognition backends, as JSON: {"active": <name>,
+             "available": [<names this installation can load>]}
+    backend <name>
+             recognize with this backend from now on (mlx, cohere, ...),
+             and write it to speech.toml; answers "ok" once the model is
+             loaded, or "error: ..."
     microphone <name>
              record from this microphone from now on; without a name,
              follow the system's default input again. The choice is kept
@@ -187,8 +194,12 @@ class Dictation:
     starts a fresh one.
     """
 
-    def __init__(self, backend, settings):
+    def __init__(self, name, backend, settings):
         self.backend = backend
+        self.backend_name = name
+        # Backends loaded so far, by name: switching back is instant.
+        self.loaded = {name: backend}
+        self.switch_lock = threading.Lock()
         self.settings = settings
         self.lock = threading.Lock()
         # Closing a stream and opening one never run at the same time.
@@ -321,6 +332,41 @@ class Dictation:
     def devices(self):
         names, system = inputs()
         return json.dumps({"system": system, "chosen": self.chosen_microphone(), "inputs": names}, ensure_ascii=False)
+
+    def backends(self):
+        """The backends as JSON: {"active": <name>, "available": [<names>]}."""
+        return json.dumps({"active": self.backend_name,
+                           "available": backends.available(self.settings.remote)})
+
+    def set_backend(self, name):
+        """Recognize with backend `name` from now on, and write it to
+        speech.toml so that it stays after a restart. Loads the model the
+        first time (seconds); a piece on its way finishes with the old one.
+        Returns "ok" or an error."""
+        if name not in backends.BACKENDS:
+            return f"error: no backend {name!r}; choose one of {', '.join(backends.BACKENDS)}"
+        if self.recording:
+            return "error: recording now; change the backend after it"
+        with self.switch_lock:
+            if name not in self.loaded:
+                log(f"loading backend {name}")
+                try:
+                    _name, backend = backends.load(name, backends.model_for(name, self.settings),
+                                                   self.settings.remote)
+                except BaseException as e:  # SystemExit for a bad setting, too
+                    log(f"backend {name} failed to load: {e}")
+                    return f"error: cannot load {name}: {e}"
+                self.loaded[name] = backend
+            self.backend = self.loaded[name]
+            self.backend_name = name
+            self.settings.backend = name
+        try:
+            config.save_backend(name)
+        except OSError as e:
+            log(f"speech.toml: {e}")
+            return f"error: switched to {name}, but speech.toml was not changed: {e}"
+        log(f"backend {name} ready")
+        return "ok"
 
     def set_microphone(self, name):
         """Record from `name` from the next recording on ("" follows the
@@ -494,8 +540,16 @@ class Dictation:
         at 45% against 44%.
         """
         s = self.settings
+        backend = self.backend
+        if getattr(backend, "picks_language", False):
+            # The model finds the language itself, also when two are mixed;
+            # it takes no prompt. One reading, labelled with the main
+            # language: the model does not say which one it heard.
+            main = s.languages[0] if s.languages else (s.language or None)
+            language = None if len(s.languages) > 1 else main
+            return main, backend.transcribe(piece, language, "")
         if len(s.languages) > 1:
-            probs = self.backend.detect(piece, s.languages)
+            probs = backend.detect(piece, s.languages)
             ranked = sorted(s.languages, key=lambda language: -probs[language])
             main = s.languages[0]
             if ranked[0] == main and probs[main] >= SURE_OF_MAIN:
@@ -504,12 +558,12 @@ class Dictation:
                 candidates = ranked[:2]
             best = None
             for language in candidates:
-                text, score = self.backend.transcribe_scored(piece, language, self._prompt(language))
+                text, score = backend.transcribe_scored(piece, language, self._prompt(language))
                 if best is None or score > best[2]:
                     best = (language, text, score)
             return best[0], best[1]
         language = s.languages[0] if s.languages else (s.language or None)
-        return language, self.backend.transcribe(piece, language, self._prompt(language))
+        return language, backend.transcribe(piece, language, self._prompt(language))
 
     def _transcribe(self):
         s = self.settings
@@ -583,6 +637,18 @@ def serve(dictation):
                 except Exception as e:  # noqa: BLE001 - answer with the error
                     conn.sendall(f"error: {e}\n".encode())
             continue
+        if cmd == "backends":
+            with conn:
+                conn.sendall((dictation.backends() + "\n").encode())
+            continue
+        if cmd.startswith("backend "):
+            # Answered once the model is loaded; other requests go on.
+            def switch(conn=conn, name=cmd[len("backend "):].strip()):
+                with conn:
+                    conn.sendall((dictation.set_backend(name) + "\n").encode())
+
+            threading.Thread(target=switch, daemon=True).start()
+            continue
         if cmd == "finish":
             # Answered only when done; its own thread, so other requests
             # (and the pieces still on their way) are not blocked.
@@ -631,13 +697,18 @@ def main():
         from . import backend_server
 
         return backend_server.serve()
+    if sys.argv[1:2] == ["compare"]:
+        from . import compare
+
+        return compare.main(sys.argv[2:])
     exit_when_stdin_closes()
     settings = config.load()
-    log(f"loading backend {settings.backend or backends.default_backend()}, "
-        f"model {settings.model or '(default)'}")
-    name, backend = backends.load(settings.backend, settings.model, settings.remote)
+    name = settings.backend or backends.default_backend()
+    model = backends.model_for(name, settings)
+    log(f"loading backend {name}, model {model or '(default)'}")
+    name, backend = backends.load(name, model, settings.remote)
     log(f"backend {name} ready")
-    serve(Dictation(backend, settings))
+    serve(Dictation(name, backend, settings))
 
 
 if __name__ == "__main__":

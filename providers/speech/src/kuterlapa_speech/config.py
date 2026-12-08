@@ -42,15 +42,22 @@ _SOUNDS = {
 
 @dataclass
 class Settings:
-    # Recognition backend: "mlx", "faster-whisper" or "remote". Empty: MLX
-    # on Apple Silicon Macs, faster-whisper elsewhere. "remote" sends the
-    # audio over SSH to another machine's backend (backends/remote.py).
+    # Recognition backend: "mlx", "faster-whisper", "cohere" or "remote".
+    # Empty: MLX on Apple Silicon Macs, faster-whisper elsewhere. "cohere"
+    # is Cohere Transcribe 2 through MLX: no prompt, it picks the language
+    # itself (backends/cohere.py). "remote" sends the audio over SSH to
+    # another machine's backend (backends/remote.py). Kuterlapa's
+    # "speech-backend" action and its model's speech_backend tool change
+    # this line.
     backend: str = ""
     # The SSH host of the "remote" backend, as ssh knows it.
     remote: str = ""
-    # A model id or a local folder with a model for the backend. Empty:
-    # the backend's default (Whisper large-v3-turbo).
+    # A model id or a local folder with a model for the Whisper backends
+    # (mlx, faster-whisper). Empty: Whisper large-v3-turbo.
     model: str = ""
+    # The same for the "cohere" backend. Empty:
+    # CohereLabs/cohere-transcribe-2.0.
+    cohere_model: str = ""
     # The language of the speech (ISO 639-1, such as "pl"). Empty: Whisper
     # detects it in each piece.
     language: str = ""
@@ -113,3 +120,25 @@ def load():
             value = [os.path.expanduser(v) if isinstance(v, str) else v for v in value]
         setattr(settings, key, value)
     return settings
+
+
+def save_backend(name):
+    """Write `backend = "<name>"` to speech.toml: change the line that sets
+    it, or add one at the top. Comments and other lines stay as they are."""
+    path = CONFIG / "speech.toml"
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True) if path.exists() else []
+    line = f'backend = "{name}"\n'
+    for i, old in enumerate(lines):
+        # Only top-level keys come before the first [table].
+        if old.lstrip().startswith("["):
+            lines.insert(0, line)
+            break
+        if old.split("=", 1)[0].strip() == "backend":
+            lines[i] = line
+            break
+    else:
+        lines.insert(0, line)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".toml.new")
+    temporary.write_text("".join(lines), encoding="utf-8")
+    os.replace(temporary, path)
