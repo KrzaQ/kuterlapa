@@ -116,6 +116,18 @@ pub fn run(args: &[String]) -> Result<()> {
                     } },
                 }));
                 list.push(json!({
+                    "name": "speech_backend",
+                    "description": "What recognizes the user's speech: Whisper (mlx) or Cohere Transcribe 2 \
+                                    (cohere). Without a name: the backends, with the active one. With a name: \
+                                    recognize with it from now on (it stays after a restart; loading takes \
+                                    seconds the first time). Use it when the user asks to switch or compare \
+                                    speech recognition. Whisper uses the dictionary and context; Cohere has \
+                                    none, but finds the language itself and drops fillers.",
+                    "inputSchema": { "type": "object", "properties": {
+                        "name": { "type": "string", "description": "A backend from the list; leave it out to list them" },
+                    } },
+                }));
+                list.push(json!({
                     "name": "narrator_say",
                     "description": "Say a text aloud now, through the narrator's speakers: with the chosen \
                                     voice, or once with another (narrator_voice lists them; the chosen one \
@@ -340,6 +352,17 @@ fn call_tool(tools: &[Tool], params: &Value, session: &str) -> Value {
         };
         let ok = answer == "ok";
         return result(if ok { "Said it aloud.".into() } else { answer }, ok);
+    }
+    if name == "speech_backend" {
+        let text = match arguments.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) {
+            Some(backend) => match crate::speech::set_backend(backend) {
+                answer if answer == "ok" => format!("Speech is recognized with {backend} now."),
+                answer => answer,
+            },
+            None => crate::speech::backend_list(),
+        };
+        let ok = !text.starts_with("error");
+        return result(text, ok);
     }
     if name == "narrator_voice" {
         let text = match arguments.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) {

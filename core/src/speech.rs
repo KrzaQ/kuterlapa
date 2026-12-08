@@ -1,7 +1,10 @@
 //! The speech provider: speech recognition (docs/protocol.md). Whisper is
 //! one choice among several.
 
-use crate::{paths, provider};
+use crate::{approvals, paths, provider, socket};
+use lejce::{Answer, Question};
+use serde::Deserialize;
+use std::time::Duration;
 
 pub fn supervise(command: Vec<String>) {
     provider::supervise("speech", command);
@@ -10,4 +13,93 @@ pub fn supervise(command: Vec<String>) {
 /// Sends a request ("toggle", "cancel", "finish", "status").
 pub fn send(request: &str) -> String {
     provider::send("speech", &paths::speech_socket(), request)
+}
+
+#[derive(Deserialize)]
+struct Backends {
+    active: String,
+    available: Vec<String>,
+}
+
+fn backends() -> Result<Backends, String> {
+    let answer = send("backends");
+    serde_json::from_str(&answer).map_err(|_| answer)
+}
+
+/// What a backend is, for the user.
+fn describe(name: &str) -> &str {
+    match name {
+        "mlx" => "Whisper (MLX)",
+        "faster-whisper" => "Whisper (faster-whisper)",
+        "cohere" => "Cohere Transcribe 2",
+        "remote" => crate::ui::tr("zdalny", "remote"),
+        other => other,
+    }
+}
+
+/// The recognition backends, with the active one marked, for the model.
+pub fn backend_list() -> String {
+    match backends() {
+        Ok(b) => b
+            .available
+            .iter()
+            .map(|n| format!("{n}: {}{}", describe(n), if *n == b.active { " (active)" } else { "" }))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Err(e) => format!("error: {e}"),
+    }
+}
+
+/// Recognizes with backend `name` from now on; the provider keeps it in
+/// speech.toml. Loading a model the first time takes seconds. Returns "ok"
+/// or an error.
+pub fn set_backend(name: &str) -> String {
+    match socket::request_waiting(&paths::speech_socket(), &format!("backend {name}"), Duration::from_secs(180)) {
+        Ok(answer) => answer,
+        Err(e) => format!("error: speech provider: {e}"),
+    }
+}
+
+/// Asks which backend recognizes speech, with the d-pad, and switches to
+/// it. Returns a note for the overlay.
+pub fn choose_backend(restore: impl Fn()) -> String {
+    let b = match backends() {
+        Ok(b) => b,
+        Err(e) if crate::ui::polish() => return format!("Nie mam listy rozpoznawania mowy: {e}"),
+        Err(e) => return format!("I have no list of speech recognizers: {e}"),
+    };
+    let names: Vec<&String> = b.available.iter().take(approvals::MAX_OPTIONS).collect();
+    let options = names
+        .iter()
+        .map(|n| format!("{}{}", describe(n), if **n == b.active { " ✓" } else { "" }))
+        .collect();
+    let question = Question {
+        tool: None,
+        text: crate::ui::tr("Czym rozpoznawać mowę?", "What recognizes speech?").into(),
+        detail: String::new(),
+        options,
+        multiple: false,
+    };
+    let start = names.iter().position(|n| **n == b.active).unwrap_or(0);
+    let title = crate::ui::tr("Rozpoznawanie mowy", "Speech recognition");
+    match approvals::show_marked(title, &question, start, restore) {
+        Some(Answer::Chose(picked)) => {
+            let Some(name) = picked.first().and_then(|&i| names.get(i)) else { return String::new() };
+            if **name == b.active {
+                return format!("{title}: {}", describe(name));
+            }
+            crate::shell::toast(
+                &format!("{} {}…", crate::ui::tr("Ładuję", "Loading"), describe(name)),
+                "waveform",
+                3.0,
+            );
+            match set_backend(name) {
+                answer if answer == "ok" => format!("{title}: {}", describe(name)),
+                answer if crate::ui::polish() => format!("Nie zmieniłem rozpoznawania mowy: {answer}"),
+                answer => format!("I did not change speech recognition: {answer}"),
+            }
+        }
+        Some(_) => String::new(),
+        None => crate::ui::tr("Najpierw odpowiedz na pytanie, które czeka", "First answer the question that waits").into(),
+    }
 }

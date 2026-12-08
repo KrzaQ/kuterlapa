@@ -82,6 +82,8 @@ pub enum Action {
     Microphone,
     /// Choose the narrator's voice.
     NarratorVoice,
+    /// Choose what recognizes speech: Whisper or Cohere Transcribe.
+    SpeechBackend,
 }
 
 impl Action {
@@ -103,6 +105,7 @@ impl Action {
             "lock" => return Some(Action::Lock),
             "microphone" => return Some(Action::Microphone),
             "narrator-voice" => return Some(Action::NarratorVoice),
+            "speech-backend" => return Some(Action::SpeechBackend),
             _ => {}
         }
         if spec == "draft" {

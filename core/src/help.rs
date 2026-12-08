@@ -339,6 +339,15 @@ fn describe(action: &Action) -> (Group, String, String) {
             tr("głos lektora", "narrator voice"),
             tr("wybierz głos lektora (↑ ↓, A wybiera)", "choose the narrator voice (↑ ↓, A chooses)").into(),
         ),
+        Action::SpeechBackend => (
+            Model,
+            tr("rozpoznawanie mowy", "speech recognition"),
+            tr(
+                "wybierz, co rozpoznaje mowę: Whisper albo Cohere (↑ ↓, A wybiera)",
+                "choose what recognizes speech: Whisper or Cohere (↑ ↓, A chooses)",
+            )
+            .into(),
+        ),
         Action::Microphone => (
             Model,
             tr("mikrofon", "microphone"),

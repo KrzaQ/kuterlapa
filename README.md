@@ -180,6 +180,8 @@ All in `~/.config/kuterlapa/`:
   another one, kept until changed),
   `"narrator-voice"` (choose the narrator's voice from the clips in
   `voices`),
+  `"speech-backend"` (choose what recognizes speech: Whisper or Cohere
+  Transcribe 2; it stays in `speech.toml`),
   `"previous-profile"`, `"mode"`, `"lock"` (lock the controller: only this action works and the sticks move nothing, until it runs again; Share hold in the example), `"click"`, `"double-click"`, `"right-click"`, a key combination
   (`"Return"`, `"ctrl+Left"`), `"speech:toggle"`, `"erase-dictation|Escape"`
   (erase the text of the last dictation; during a dictation, only end it;
@@ -189,9 +191,11 @@ All in `~/.config/kuterlapa/`:
 - `submit.json`: a key to press after a draft is typed, per application
   (bundle id), for example `{"com.tinyspeck.slackmacgap": "Return"}`.
   By default a draft is only typed, never sent.
-- `speech.toml`: Whisper model, language (empty: Whisper detects it),
-  the first sentence of its context, microphone. The example shows Polish
-  settings.
+- `speech.toml`: the recognition backend (Whisper, or Cohere Transcribe 2
+  with `backend = "cohere"`), Whisper model, language (empty: Whisper
+  detects it), the first sentence of its context, microphone. The example
+  shows Polish settings. Cohere takes no context or dictionary: only
+  `replacements.txt` applies to it.
 - `dictionary.txt`: words that Whisper should recognize (project and host
   names, tools). Most important first; Whisper reads about 200 tokens.
 - `replacements.txt`: fixes after recognition, `wrong => right`.

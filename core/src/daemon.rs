@@ -356,6 +356,16 @@ fn act(state: &Arc<State>, button: &str) -> String {
             });
             "ok".into()
         }
+        Action::SpeechBackend => {
+            // The question waits for the d-pad and A, so it runs on its own.
+            in_background(state, |state| {
+                let note = crate::speech::choose_backend(|| state.chat.refresh());
+                if !note.is_empty() {
+                    shell::toast(&note, "waveform", 2.5);
+                }
+            });
+            "ok".into()
+        }
         Action::Sessions => {
             if !hide_help(state) {
                 show_panel(state, &sessions::panel());

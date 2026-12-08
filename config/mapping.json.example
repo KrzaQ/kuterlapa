@@ -45,7 +45,8 @@
       "Left": "previous-profile",
       "Right": "next-profile",
       "Up": "recall",
-      "Down": "usage"
+      "Down": "usage",
+      "ZL": "speech-backend"
     }
   }
 }
