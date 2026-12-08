@@ -103,6 +103,9 @@ pub struct Message {
     pub text: String,
     /// What the user saw when they wrote it (user messages only).
     pub front: Option<String>,
+    /// What the model did for an answer (assistant messages only): JSON
+    /// with its tool calls.
+    pub work: Option<String>,
 }
 
 impl Store {
@@ -181,11 +184,11 @@ impl Store {
     pub fn messages(&self, conversation: i64, limit: usize) -> Result<Vec<Message>> {
         let db = self.db.lock().unwrap();
         let mut stmt = db.prepare(
-            "SELECT role, text, front FROM (SELECT id, role, text, front FROM messages WHERE conversation = ?1
-             ORDER BY id DESC LIMIT ?2) ORDER BY id",
+            "SELECT role, text, front, work FROM (SELECT id, role, text, front, work FROM messages
+             WHERE conversation = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id",
         )?;
         let rows = stmt.query_map(params![conversation, limit as i64], |r| {
-            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)? })
+            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)?, work: r.get(3)? })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -336,9 +339,9 @@ impl Store {
 
     pub fn thread(&self, thread: i64) -> Result<Vec<Message>> {
         let db = self.db.lock().unwrap();
-        let mut stmt = db.prepare("SELECT role, text, front FROM commands WHERE thread = ?1 ORDER BY id")?;
+        let mut stmt = db.prepare("SELECT role, text, front, work FROM commands WHERE thread = ?1 ORDER BY id")?;
         let rows = stmt.query_map(params![thread], |r| {
-            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)? })
+            Ok(Message { role: r.get(0)?, text: r.get(1)?, front: r.get(2)?, work: r.get(3)? })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

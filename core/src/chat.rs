@@ -690,7 +690,12 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
          w niej widać (kartę, sesję tmuxa). Polecenie bez wskazanego miejsca („zrób kompakt”, „zamknij \
          to”, „wpisz …”) dotyczy tego, co użytkownik ma na wierzchu teraz, a nie miejsca, w którym \
          pracowałeś wcześniej. Gdy od poprzedniej wiadomości to się zmieniło i nie wiesz, gdzie ma \
-         zadziałać polecenie, zapytaj (ask_user): lepiej zapytać, niż zrobić coś w złym miejscu."
+         zadziałać polecenie, zapytaj (ask_user): lepiej zapytać, niż zrobić coś w złym miejscu. \
+         Numer karty (iTerm, Chrome) i panel tmuxa bierz tylko z iterm_tabs, chrome_tabs albo \
+         tmux_panes wywołanych w tej samej odpowiedzi, nigdy z wcześniejszej rozmowy: numery się \
+         zmieniają. Zanim narzędzie zadziała na karcie albo panelu, którego użytkownik nie ma na \
+         wierzchu, Kuterłapa sam pyta użytkownika o zgodę. Nie omijaj tego powłoką (bash, ssh, \
+         polecenia tmux)."
     } else {
         "You are the assistant in Kuterlapa. The user works by voice: the user dictates, and speech \
          recognition is sometimes not accurate, so guess the meaning. Answer briefly and to the point, \
@@ -732,7 +737,11 @@ fn system_prompt(mode: Mode, session: &sessions::Session, voice: VoiceMode) -> S
          (\"do a compact\", \"close it\", \"type …\") is for what the user has in front now, not for \
          the place where you worked before. When that changed since the previous message and you do \
          not know where the command belongs, ask (ask_user): it is better to ask than to act in the \
-         wrong place."
+         wrong place. Take the number of a tab (iTerm, Chrome) and a tmux pane only from iterm_tabs, \
+         chrome_tabs or tmux_panes called in the same answer, never from the earlier conversation: \
+         the numbers change. Before a tool acts on a tab or pane that the user does not have in \
+         front, Kuterlapa asks the user. Do not go around this with the shell (bash, ssh, tmux \
+         commands)."
     });
     // The prompt names macOS's terminal; on Windows, Windows Terminal's.
     let mut p = crate::platform::names(&p);
@@ -812,7 +821,8 @@ fn with_history(history: &[Message], question: &str, front: Option<&str>) -> Str
             (true, false) => "User",
             (false, false) => "Assistant",
         };
-        text.push_str(&format!("{who}{}: {}\n\n", seen(m.front.as_deref()), m.text));
+        let steps = m.work.as_deref().map(steps_line).unwrap_or_default();
+        text.push_str(&format!("{who}{}{steps}: {}\n\n", seen(m.front.as_deref()), m.text));
     }
     if polish {
         text.push_str(&format!("Nowa wiadomość użytkownika{}:\n{question}", seen(front)));
@@ -820,6 +830,30 @@ fn with_history(history: &[Message], question: &str, front: Option<&str>) -> Str
         text.push_str(&format!("The new message from the user{}:\n{question}", seen(front)));
     }
     text
+}
+
+/// The tool calls of an answer, for the history: " [narzędzia: tmux_send
+/// (host: devbox, pane: work:0.0, text: /clear) ✓; …]". The model sees only the
+/// text of earlier answers otherwise, and once denied typing into a tab it
+/// had typed into.
+fn steps_line(work: &str) -> String {
+    let Ok(work) = serde_json::from_str::<serde_json::Value>(work) else { return String::new() };
+    let steps: Vec<String> = work["steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|step| {
+            let name = step["name"].as_str().unwrap_or("?");
+            let detail = step["detail"].as_str().unwrap_or("");
+            let mark = if step["state"] == "failed" { "✗" } else { "✓" };
+            if detail.is_empty() { format!("{name} {mark}") } else { format!("{name} ({detail}) {mark}") }
+        })
+        .collect();
+    if steps.is_empty() {
+        return String::new();
+    }
+    let word = crate::ui::tr("narzędzia", "tools");
+    format!(" [{word}: {}]", steps.join("; "))
 }
 
 /// Markdown read aloud sounds bad: drop code blocks and markup.
