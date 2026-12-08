@@ -29,6 +29,13 @@ file). On Windows, "local" is tmux in WSL.
     tmux.py attach <host> <session>       open a tmux session in the terminal, so the
                                           user sees it: its tab if one shows
                                           it, else a new tab
+    tmux.py place [host] [pane]           "front" when the user sees that pane
+                                          (the terminal in front, its front
+                                          tab showing it); otherwise the
+                                          host, pane and its program. Without
+                                          a host, the front tab's pane; on a
+                                          host without a pane, its client
+                                          used last (as "do" picks them)
     tmux.py do action=<a> [host=<h>] [pane=<p>] [target=<t>]
                                           change tmux: split, go to another
                                           pane or window, open a window;
@@ -528,6 +535,46 @@ def where(host: str | None, pane: str | None) -> tuple[str, str]:
     return host, max(clients, key=lambda c: int(c[1] or 0))[0]
 
 
+FRONT_APP = """ObjC.import("AppKit");
+const app = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+app.isNil() ? "" : app.bundleIdentifier.js;"""
+
+
+def terminal_in_front() -> bool:
+    """Whether the terminal is the application in front. On Windows this is
+    not checked yet: the front tab of Windows Terminal counts."""
+    if WINDOWS:
+        return True
+    done = subprocess.run(["osascript", "-l", "JavaScript", "-e", FRONT_APP], capture_output=True, text=True, timeout=10)
+    return done.stdout.strip() == "com.googlecode.iterm2"
+
+
+def place(host: str | None, pane: str | None) -> str:
+    """"front" when the user sees the pane that a tool with this host and
+    pane acts on; otherwise where it is. Kuterlapa asks the user before a
+    tool acts on a pane that is not in front."""
+    host, pane = where(host or None, pane or None)
+    sep = " |~| "
+    command, title, canonical = pane, "", pane
+    try:
+        canonical, command, title = tmux(host, "display-message", "-p", "-t", pane, sep.join(
+            ["#{session_name}:#{window_index}.#{pane_index}", "#{pane_current_command}", "#{pane_title}"])).strip().split(sep, 2)
+    except (Fail, ValueError):
+        pass
+    try:
+        front_host, front_pane = front()
+        seen = same_host(front_host, host) and front_pane == canonical and terminal_in_front()
+    except (Fail, OSError, subprocess.TimeoutExpired, ValueError):
+        seen = False
+    if seen:
+        return "front"
+    if command == "claude" or re.fullmatch(r"\d+\.\d+\.\d+", command):
+        command = "Claude Code"
+    title = re.sub(r"^[_✳⠂⠐*·]\s+", "", title)
+    where_ = HERE if host in LOCAL else host
+    return f"tmux on {where_}, pane {canonical} ({command}: {title})"
+
+
 def do(action: str, host: str | None, pane: str | None, target: str | None) -> str:
     if action not in ACTIONS:
         raise Fail(f"No action {action}. Actions: {', '.join(ACTIONS)}")
@@ -643,6 +690,8 @@ def main(argv: list[str]) -> int:
             print(ask_front())
         elif len(argv) >= 3 and argv[0] == "attach":
             print(attach(argv[1], argv[2]))
+        elif argv and argv[0] == "place":
+            print(place(argv[1] if len(argv) > 1 else None, argv[2] if len(argv) > 2 else None))
         elif argv and argv[0] == "do":
             named = dict(a.split("=", 1) for a in argv[1:] if "=" in a)
             print(do(named.get("action", ""), named.get("host") or None, named.get("pane") or None, named.get("target") or None))

@@ -1,5 +1,6 @@
 description = "Run an action of the site pack of a Chrome page (see chrome_actions), for example open_chat with {\"name\": \"Anna\"} on WhatsApp."
 command = ["/usr/bin/osascript", "-l", "JavaScript", "./chrome.js", "do", "{target}", "{action}", "{args}"]
+place = ["/usr/bin/osascript", "-l", "JavaScript", "./chrome.js", "place", "{target}"]
 timeout = 30
 
 [params.target]

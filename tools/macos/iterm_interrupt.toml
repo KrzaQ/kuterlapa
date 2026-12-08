@@ -1,5 +1,6 @@
 description = "Press Ctrl+C in the iTerm2 tab in front, to stop a command that hangs or runs too long."
 command = ["/usr/bin/osascript", "-l", "JavaScript", "./iterm.js", "interrupt", "{target}"]
+place = ["/usr/bin/osascript", "-l", "JavaScript", "./iterm.js", "place", "{target}"]
 timeout = 20
 
 [params.target]

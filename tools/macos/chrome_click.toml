@@ -1,5 +1,6 @@
 description = "Click a button or link of a Chrome page, by its number from chrome_fields."
 command = ["/usr/bin/osascript", "-l", "JavaScript", "./chrome.js", "click", "{target}", "{element}"]
+place = ["/usr/bin/osascript", "-l", "JavaScript", "./chrome.js", "place", "{target}"]
 timeout = 20
 
 [params.target]

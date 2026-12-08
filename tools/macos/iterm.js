@@ -17,6 +17,11 @@
 //                                 command in it; iTerm comes to the front
 //   close <target>                close a tab (the target is required)
 //   interrupt <target>            press Ctrl+C in a tab
+//   place <target>                "front" when the user sees that tab (iTerm
+//                                 in front, and the tab active in its front
+//                                 window); otherwise the tab's number and
+//                                 name. Kuterlapa asks the user before a
+//                                 tool acts on a tab that is not in front.
 //
 // A target is "window.tab" from `tabs`, for example "2.3". An empty target
 // means the front window's active tab: the one the user sees. Models work
@@ -205,12 +210,24 @@ function main(argv) {
 			tab.close();
 			return `Closed ${args[0]} ${name}`;
 		}
+		case "place": {
+			const { window: w, tab } = tabAt(iterm, args[0]);
+			const other = otherInFront();
+			// Tabs have no id in iTerm's scripting: their sessions do.
+			const session = tab.currentSession().id();
+			const seen = !other && w.id() === iterm.currentWindow().id() && session === w.currentSession().id();
+			if (seen) return "front";
+			const wn = iterm.windows().findIndex((x) => x.id() === w.id()) + 1;
+			const tn = w.tabs().findIndex((x) => x.currentSession().id() === session) + 1;
+			const name = tab.currentSession().name();
+			return `iTerm, tab ${wn}.${tn} "${name}"` + (other ? ` (the user sees ${other}, not iTerm)` : "");
+		}
 		case "interrupt": {
 			const s = sessionAt(iterm, args[0]);
 			s.write({ text: "\u0003", newline: false });
 			return `Ctrl+C sent to ${s.name()}`;
 		}
 		default:
-			return "usage: iterm.js tabs | tab <target> | read <target> [lines] | run <target> <command> [seconds] | new [command] | close <target> | interrupt <target>";
+			return "usage: iterm.js tabs | tab <target> | read <target> [lines] | run <target> <command> [seconds] | new [command] | close <target> | interrupt <target> | place <target>";
 	}
 }

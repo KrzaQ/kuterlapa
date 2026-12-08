@@ -1,5 +1,6 @@
 description = "Close an iTerm2 tab. Whatever runs in it stops. Name the tab explicitly, even the one in front."
 command = ["/usr/bin/osascript", "-l", "JavaScript", "./iterm.js", "close", "{target}"]
+place = ["/usr/bin/osascript", "-l", "JavaScript", "./iterm.js", "place", "{target}"]
 timeout = 20
 
 [params.target]

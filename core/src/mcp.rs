@@ -395,16 +395,49 @@ fn call_tool(tools: &[Tool], params: &Value, session: &str) -> Value {
         return result(format!("no tool named {name}"), false);
     };
     eprintln!("tool {name}: {}", Value::Object(arguments.clone()));
-    if tool.confirm {
-        // Shorter to read: the home folder as "~".
-        let home = paths::home().to_string_lossy().into_owned();
-        let shown = tool.argv(arguments).map(|a| a.join(" ").replace(&home, "~")).unwrap_or_default();
-        if let Err(refusal) = ask_user(name, &tool.description, &shown) {
+    // A tab or pane that the user does not see: never without asking. A
+    // model once typed /clear into a tab by a number it remembered from
+    // the day before.
+    let elsewhere = tool.elsewhere(arguments);
+    if tool.confirm || elsewhere.is_some() {
+        // What the user decides on: where, and what the model gave. Not
+        // the tool's description (written for the model) or its command
+        // line (a script's path): the user missed the typed command there.
+        let mut lines = Vec::new();
+        match &elsewhere {
+            Some(place) => lines.push(format!("{} {place}", crate::ui::tr("Nie na wierzchu:", "Not in front:"))),
+            None if !tool.place.is_empty() => {
+                lines.push(crate::ui::tr("Na wierzchu: tam, gdzie patrzysz.", "In front: where you look.").into())
+            }
+            None => {}
+        }
+        lines.extend(shown_arguments(tool, arguments));
+        if let Err(refusal) = ask_user(name, &lines.join("\n"), "") {
+            let refusal = match &elsewhere {
+                Some(place) => format!("{refusal} It would act on {place}, which the user does not see."),
+                None => refusal,
+            };
             return result(refusal, false);
         }
     }
     let (text, ok) = tool.run(arguments);
     result(if text.is_empty() { "done".into() } else { text }, ok)
+}
+
+/// The model's arguments for the user, one per line ("command: ls -la"),
+/// in the order of the tool's parameters. The home folder shows as "~".
+fn shown_arguments(tool: &Tool, arguments: &Map<String, Value>) -> Vec<String> {
+    let home = paths::home().to_string_lossy().into_owned();
+    tool.params
+        .keys()
+        .filter_map(|name| {
+            let value = match arguments.get(name)? {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            Some(format!("{name}: {}", value.replace(&home, "~")))
+        })
+        .collect()
 }
 
 /// Asks the user through the core (the overlay, A or B). Err holds the

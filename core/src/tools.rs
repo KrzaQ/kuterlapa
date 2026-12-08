@@ -19,6 +19,11 @@
 //!   private = false      # only for local profiles ("local": true in
 //!                        # profiles.json); default false
 //!   timeout = 30         # seconds; default 60
+//!   place = ["./x.js", "place", "{tab}"]
+//!                        # optional: a command that prints "front" when
+//!                        # the tool would act on what the user sees, or
+//!                        # else where it would act; the user is asked
+//!                        # first then. Read-only tools are not checked.
 //!
 //!   [params.speed]
 //!   type = "number"      # string, number, integer or boolean
@@ -63,6 +68,11 @@ pub struct Tool {
     pub private: bool,
     #[serde(default = "default_timeout")]
     pub timeout: u64,
+    /// A command that prints "front" when the tool acts on what the user
+    /// sees (the tab in front), or else where it acts. Its arguments are
+    /// filled like `command`'s.
+    #[serde(default)]
+    pub place: Vec<String>,
     #[serde(default)]
     pub params: BTreeMap<String, Param>,
 }
@@ -128,7 +138,7 @@ fn read(path: &Path) -> Result<Tool> {
         bail!("command is empty");
     }
     if let Some(dir) = path.parent() {
-        for arg in &mut tool.command {
+        for arg in tool.command.iter_mut().chain(tool.place.iter_mut()) {
             if let Some(file) = arg.strip_prefix("./") {
                 *arg = dir.join(file).to_string_lossy().into_owned();
             }
@@ -159,6 +169,27 @@ impl Tool {
 
     /// The command line with the arguments filled in.
     pub fn argv(&self, arguments: &Map<String, Value>) -> Result<Vec<String>> {
+        self.fill(&self.command, arguments)
+    }
+
+    /// Where the tool would act when it is not what the user sees: the
+    /// output of `place`. None when the user sees it, or the tool has no
+    /// `place` or only reads. A check that fails gives its error, so the
+    /// user is asked then too.
+    pub fn elsewhere(&self, arguments: &Map<String, Value>) -> Option<String> {
+        if self.place.is_empty() || self.read_only {
+            return None;
+        }
+        let answer = self
+            .fill(&self.place, arguments)
+            .and_then(|argv| run(&argv, Duration::from_secs(20)))
+            .map(|(text, _ok)| text)
+            .unwrap_or_else(|e| format!("{e:#}"));
+        let answer = answer.trim();
+        (answer != "front").then(|| if answer.is_empty() { "?".into() } else { answer.to_string() })
+    }
+
+    fn fill(&self, template: &[String], arguments: &Map<String, Value>) -> Result<Vec<String>> {
         for (name, param) in &self.params {
             if param.required && !arguments.contains_key(name) {
                 bail!("missing parameter {name}");
@@ -170,7 +201,7 @@ impl Tool {
         };
         // None: a left-out optional parameter, alone in its argument.
         let mut argv: Vec<Option<String>> = Vec::new();
-        for (i, arg) in self.command.iter().enumerate() {
+        for (i, arg) in template.iter().enumerate() {
             let missing = self
                 .params
                 .keys()
@@ -311,6 +342,20 @@ mod tests {
     fn needs_required() {
         let args = json!({});
         assert!(tool().argv(args.as_object().unwrap()).is_err());
+    }
+
+    // The place check runs /bin/echo.
+    #[cfg(unix)]
+    #[test]
+    fn asks_only_away_from_the_front() {
+        let mut tool = tool();
+        tool.place = vec!["/bin/echo".into(), "{note}".into()];
+        let front = json!({ "speed": 1, "note": "front" });
+        assert_eq!(tool.elsewhere(front.as_object().unwrap()), None);
+        let other = json!({ "speed": 1, "note": "tab 1.9" });
+        assert_eq!(tool.elsewhere(other.as_object().unwrap()).as_deref(), Some("tab 1.9"));
+        tool.read_only = true;
+        assert_eq!(tool.elsewhere(other.as_object().unwrap()), None);
     }
 
     // The tool runs /bin/echo.

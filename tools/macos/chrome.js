@@ -30,6 +30,11 @@
 //   actions <target>           the site pack's actions for this page
 //   do <target> <action> [json]
 //                              run one of them, with its arguments as JSON
+////   place <target>             "front" when the user sees that tab (Chrome in
+//                              front, and the tab active in its front
+//                              window); otherwise the tab's number, title
+//                              and address. Kuterlapa asks the user before
+//                              a tool acts on a tab that is not in front.
 //
 // computer_windows shows which profile each Chrome window belongs to.
 
@@ -307,6 +312,17 @@ function main(argv) {
 				});
 			});
 			return out.join("\n") || "No windows.";
+		}
+		case "place": {
+			const tab = tabAt(c, args[0]);
+			const app = front();
+			const seen = app.chrome && tab.id() === c.windows[0].activeTab().id();
+			if (seen) return "front";
+			let number = "?";
+			c.windows().forEach((w, i) => w.tabs().forEach((t, j) => {
+				if (t.id() === tab.id()) number = `${i + 1}.${j + 1}`;
+			}));
+			return `Chrome, tab ${number} "${tab.title()}" (${tab.url()})` + (app.chrome ? "" : ` (the user sees ${app.name}, not Chrome)`);
 		}
 		case "tab": {
 			// "2.3", or "2" "3" as two arguments.

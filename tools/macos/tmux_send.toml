@@ -1,5 +1,6 @@
 description = "Type text into a tmux pane on a host and press Enter: a message to the Claude Code that runs there, or a command line. Only what the user asked to send; never passwords."
 command = ["python3", "./tmux.py", "send", "{host}", "{pane}", "{text}"]
+place = ["python3", "./tmux.py", "place", "{host}", "{pane}"]
 timeout = 40
 
 [params.host]
