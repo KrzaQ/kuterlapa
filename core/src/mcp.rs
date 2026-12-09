@@ -122,7 +122,9 @@ pub fn run(args: &[String]) -> Result<()> {
                                     recognize with it from now on (it stays after a restart; loading takes \
                                     seconds the first time). Use it when the user asks to switch or compare \
                                     speech recognition. Whisper uses the dictionary and context; Cohere has \
-                                    none, but finds the language itself and drops fillers.",
+                                    none, but finds the language itself and drops fillers. remote:<name> \
+                                    runs that backend on another machine over SSH, for example \
+                                    remote:cohere on the Mac.",
                     "inputSchema": { "type": "object", "properties": {
                         "name": { "type": "string", "description": "A backend from the list; leave it out to list them" },
                     } },

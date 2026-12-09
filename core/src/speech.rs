@@ -26,14 +26,18 @@ fn backends() -> Result<Backends, String> {
     serde_json::from_str(&answer).map_err(|_| answer)
 }
 
-/// What a backend is, for the user.
-fn describe(name: &str) -> &str {
+/// What a backend is, for the user. "remote:<name>" is a backend of
+/// another machine, reached over SSH (providers/speech/backends/remote.py).
+fn describe(name: &str) -> String {
     match name {
-        "mlx" => "Whisper (MLX)",
-        "faster-whisper" => "Whisper (faster-whisper)",
-        "cohere" => "Cohere Transcribe 2",
-        "remote" => crate::ui::tr("zdalny", "remote"),
-        other => other,
+        "mlx" => "Whisper (MLX)".into(),
+        "faster-whisper" => "Whisper (faster-whisper)".into(),
+        "cohere" => "Cohere Transcribe 2".into(),
+        "remote" => crate::ui::tr("zdalny, jak chce tamta maszyna", "remote, as the other machine chooses").into(),
+        other => match other.strip_prefix("remote:") {
+            Some(remote) => format!("{}, {}", describe(remote), crate::ui::tr("zdalnie", "remote")),
+            None => other.into(),
+        },
     }
 }
 
