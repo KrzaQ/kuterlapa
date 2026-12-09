@@ -19,7 +19,9 @@ and a Backend has:
 where audio is mono float32 numpy data at 16 kHz.
 
 "remote" is not a model on this machine: it sends the audio to another
-machine's backend over SSH (remote.py).
+machine's backend over SSH (remote.py). Plain "remote" uses the backend
+that the other machine's speech.toml names; "remote:<name>" asks it for
+that backend, for example "remote:cohere".
 """
 
 import importlib.util
@@ -27,6 +29,15 @@ import platform
 import sys
 
 BACKENDS = ("mlx", "faster-whisper", "cohere", "remote")
+
+
+def known(name):
+    """Whether `name` is a backend: one of BACKENDS, or "remote:<name>"
+    with a backend of the other machine."""
+    kind, _, remote_backend = name.partition(":")
+    if kind == "remote" and remote_backend:
+        return remote_backend in BACKENDS and remote_backend != "remote"
+    return name in BACKENDS
 
 
 def default_backend():
@@ -65,9 +76,9 @@ def load(name, model, remote=""):
     """Load the backend `name` with `model` (empty: the backend's default).
     `remote` is the SSH host of the "remote" backend."""
     name = name or default_backend()
-    if name == "remote":
+    if name == "remote" or name.startswith("remote:"):
         from . import remote as module
-        return name, module.load(remote)
+        return name, module.load(remote, name.partition(":")[2])
     if name == "mlx":
         from . import mlx as module
     elif name == "faster-whisper":

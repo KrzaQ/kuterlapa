@@ -335,16 +335,20 @@ class Dictation:
 
     def backends(self):
         """The backends as JSON: {"active": <name>, "available": [<names>]}."""
-        return json.dumps({"active": self.backend_name,
-                           "available": backends.available(self.settings.remote)})
+        names = backends.available(self.settings.remote)
+        # A remote backend knows, once connected, which backends the other
+        # machine has: each of them is "remote:<name>".
+        for backend in list(self.loaded.values()):
+            names += [n for n in getattr(backend, "variants", []) if n not in names]
+        return json.dumps({"active": self.backend_name, "available": names})
 
     def set_backend(self, name):
         """Recognize with backend `name` from now on, and write it to
         speech.toml so that it stays after a restart. Loads the model the
         first time (seconds); a piece on its way finishes with the old one.
         Returns "ok" or an error."""
-        if name not in backends.BACKENDS:
-            return f"error: no backend {name!r}; choose one of {', '.join(backends.BACKENDS)}"
+        if not backends.known(name):
+            return f"error: no backend {name!r}; choose one of {', '.join(backends.BACKENDS)} or remote:<backend>"
         if self.recording:
             return "error: recording now; change the backend after it"
         with self.switch_lock:
@@ -693,10 +697,10 @@ def main():
     # pipe in the system's code page and fail on Polish letters.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    if sys.argv[1:] == ["serve-backend"]:
+    if sys.argv[1:2] == ["serve-backend"]:
         from . import backend_server
 
-        return backend_server.serve()
+        return backend_server.serve(sys.argv[2] if len(sys.argv) > 2 else "")
     if sys.argv[1:2] == ["compare"]:
         from . import compare
 

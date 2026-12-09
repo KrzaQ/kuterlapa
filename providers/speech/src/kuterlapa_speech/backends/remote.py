@@ -16,6 +16,11 @@ ConnectionError, which the provider shows to the user.
 
 speech.toml:  backend = "remote"
               remote = "<host as ssh knows it>"
+
+"remote" uses the backend that the other machine's speech.toml names.
+"remote:<name>" asks it for that one (with its own model for it), for
+example "remote:cohere". The other machine says, once connected, whether
+its backend picks the language itself and which backends it has.
 """
 
 import json
@@ -35,10 +40,17 @@ ANSWER_WAIT = 60
 
 
 class Backend:
-    def __init__(self, host):
+    # Until the other machine answers: Whisper's way, which works for any
+    # backend (one that picks the language itself ignores the rest).
+    picks_language = False
+
+    def __init__(self, host, backend=""):
         if not host:
             raise SystemExit('speech.toml: backend "remote" needs `remote = "<ssh host>"`')
         self.host = host
+        self.wanted = backend
+        # The other machine's backends, from its first answer.
+        self.remote_backends = []
         self.lock = threading.Lock()
         self.process = None
         self.answers = None
@@ -69,7 +81,7 @@ class Backend:
         self._close()
         process = subprocess.Popen(
             ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
-             self.host, COMMAND],
+             self.host, f"{COMMAND} {self.wanted}".strip()],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         # Each connection has its own queue, so that a late answer on an
         # old one never passes for an answer on the new one.
@@ -77,8 +89,20 @@ class Backend:
         threading.Thread(target=self._read, args=(process.stdout, answers), daemon=True).start()
         threading.Thread(target=self._relay, args=(process.stderr,), daemon=True).start()
         self.process, self.answers = process, answers
-        ready = self._answer(READY_WAIT)
+        try:
+            ready = self._answer(READY_WAIT)
+        except RuntimeError as e:
+            # The other side refused: no such backend there.
+            self._close()
+            raise ConnectionError(str(e)) from None
+        self.picks_language = bool(ready.get("picks_language"))
+        self.remote_backends = list(ready.get("available") or [])
         print(f"remote: {self.host}: backend {ready.get('backend')} ready", flush=True)
+
+    @property
+    def variants(self):
+        """The other machine's backends, as this provider names them."""
+        return [f"remote:{name}" for name in self.remote_backends]
 
     def _close(self):
         if self._alive():
@@ -146,5 +170,5 @@ class Backend:
         return value["text"], value["score"]
 
 
-def load(host):
-    return Backend(host)
+def load(host, backend=""):
+    return Backend(host, backend)

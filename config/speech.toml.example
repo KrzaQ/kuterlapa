@@ -14,7 +14,9 @@
 #   backend = "remote"
 #   remote = "my-mac"       # the host, as ssh knows it
 # The other machine needs kuterlapa-speech in ~/.local/bin and its own
-# speech.toml; `model` here does not matter then.
+# speech.toml; `model` here does not matter then. "remote" uses the
+# backend that the other machine's speech.toml names; "remote:cohere" (or
+# "remote:mlx") asks it for that one, with its own model for it.
 backend = ""
 
 # A model id or a local folder with a model for the Whisper backends.
