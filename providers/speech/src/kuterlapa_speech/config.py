@@ -29,6 +29,9 @@ DATA = _base("XDG_DATA_HOME", ".local/share")
 STATE = _base("XDG_STATE_HOME", ".local/state")
 
 SPEECH_SOCKET = STATE / "speech.sock"
+# The backends that the provider has loaded, for serve-backend: another
+# machine then uses the same models (backend_server.py).
+BACKEND_SOCKET = STATE / "speech-backend.sock"
 CORE_SOCKET = STATE / "core.sock"
 
 # The system's own sounds for start, stop and errors.
@@ -76,6 +79,10 @@ class Settings:
     # macOS stops showing its microphone indicator. 0 keeps it open. While
     # it is open, the first words before a button press are kept too.
     microphone_idle_close: float = 30.0
+    # A backend other than the one in use leaves memory after this many
+    # seconds without use (Cohere holds 4 GB, Whisper 1.6 GB), and loads
+    # again when it is chosen. The one in use always stays. 0 keeps all.
+    backend_release_after: float = 300.0
     # A recording started with "start-auto" (a chat message) ends by itself
     # after this much silence following speech. After `countdown_after`
     # seconds of silence the core shows a countdown.

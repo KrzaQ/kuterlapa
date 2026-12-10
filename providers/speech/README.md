@@ -20,11 +20,20 @@ its own backend in its own speech.toml. SSH must log in without a
 question. Each recording first checks the connection and makes it again
 if it is gone, so the other machine may come later than the provider.
 
+On the machine that recognizes, `serve-backend` loads no model when that
+machine's own speech provider runs: it passes the pieces to the provider
+(`speech-backend.sock`), which recognizes with the models it has loaded.
+So each model is in memory once, shared by both machines' dictation, and
+the pieces take turns on the GPU. Without a provider there,
+`serve-backend` loads the model itself.
+
 `cohere` takes no prompt: the intro, the dictionaries and the earlier
 text do nothing, and only replacements.txt corrects its text. It finds
 the language of each piece itself, also when two languages are mixed,
 and drops fillers. Kuterlapa's `speech-backend` action switches between
-the backends while it runs, and writes the choice to speech.toml.
+the backends while it runs, and writes the choice to speech.toml. A
+backend that is not in use leaves memory after 5 minutes
+(`backend_release_after`), so switching back within them is instant.
 
 To see how another backend reads your own speech, compare it with what
 Whisper typed, on the saved recordings:

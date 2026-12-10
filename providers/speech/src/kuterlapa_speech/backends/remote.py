@@ -104,6 +104,12 @@ class Backend:
         """The other machine's backends, as this provider names them."""
         return [f"remote:{name}" for name in self.remote_backends]
 
+    def close(self):
+        """End the connection: the other machine's serve-backend exits and
+        gives its memory back. The next piece connects again."""
+        with self.lock:
+            self._close()
+
     def _close(self):
         if self._alive():
             self.process.kill()

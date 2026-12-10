@@ -56,7 +56,7 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
-from . import backends, config, localsocket
+from . import backend_server, backends, config, localsocket
 from .segmenter import FRAME, RATE, Segmenter
 from .text import build_prompt, clean
 
@@ -197,10 +197,18 @@ class Dictation:
     def __init__(self, name, backend, settings):
         self.backend = backend
         self.backend_name = name
-        # Backends loaded so far, by name: switching back is instant.
+        # Backends loaded so far, by name: switching back is instant. One
+        # not in use leaves after `backend_release_after` seconds.
         self.loaded = {name: backend}
+        self.backend_used = {name: time.monotonic()}
         self.switch_lock = threading.Lock()
+        # One recognition at a time: the GPU is one, and this machine's
+        # dictation shares the models with another machine's
+        # (backend_server.py).
+        self.recognize_lock = threading.Lock()
         self.settings = settings
+        if settings.backend_release_after > 0:
+            threading.Thread(target=self._release_idle_backends, daemon=True).start()
         self.lock = threading.Lock()
         # Closing a stream and opening one never run at the same time.
         # Opening restarts PortAudio, and a new stream can get the old one's
@@ -352,17 +360,14 @@ class Dictation:
         if self.recording:
             return "error: recording now; change the backend after it"
         with self.switch_lock:
-            if name not in self.loaded:
-                log(f"loading backend {name}")
-                try:
-                    _name, backend = backends.load(name, backends.model_for(name, self.settings),
-                                                   self.settings.remote)
-                except BaseException as e:  # SystemExit for a bad setting, too
-                    log(f"backend {name} failed to load: {e}")
-                    return f"error: cannot load {name}: {e}"
-                self.loaded[name] = backend
+            try:
+                self._load(name)
+            except BaseException as e:  # SystemExit for a bad setting, too
+                log(f"backend {name} failed to load: {e}")
+                return f"error: cannot load {name}: {e}"
             self.backend = self.loaded[name]
             self.backend_name = name
+            self.backend_used[name] = time.monotonic()
             self.settings.backend = name
         try:
             config.save_backend(name)
@@ -371,6 +376,61 @@ class Dictation:
             return f"error: switched to {name}, but speech.toml was not changed: {e}"
         log(f"backend {name} ready")
         return "ok"
+
+    def _load(self, name):
+        """The backend `name`, loaded now if it is not; with switch_lock
+        held. Counts as a use."""
+        if name not in self.loaded:
+            log(f"loading backend {name}")
+            _name, backend = backends.load(name, backends.model_for(name, self.settings), self.settings.remote)
+            self.loaded[name] = backend
+        self.backend_used[name] = time.monotonic()
+        return self.loaded[name]
+
+    def shared_backend(self, name):
+        """The backend `name` for another machine (backend_server.py):
+        loaded if it is not, and warmed up the first time, so that the
+        user's first piece does not wait for it."""
+        with self.switch_lock:
+            fresh = name not in self.loaded
+            backend = self._load(name)
+        if fresh:
+            with self.recognize_lock:
+                backend.transcribe_scored(np.zeros(RATE, dtype=np.float32), "en", "")
+            log(f"backend {name} ready")
+        return backend
+
+    def serve_request(self, name, request, audio):
+        """One request from another machine, with backend `name`. A backend
+        released since the last request loads again."""
+        with self.switch_lock:
+            backend = self._load(name)
+        with self.recognize_lock:
+            return backend_server.handle(backend, request, audio)
+
+    def log(self, message):
+        log(message)
+
+    def _release_idle_backends(self):
+        """Every half minute: release the backends other than the one in
+        use that nobody used for `backend_release_after` seconds. The user
+        sometimes switches for a moment, so not at once."""
+        while True:
+            time.sleep(30)
+            self._release_idle_once()
+
+    def _release_idle_once(self):
+        with self.switch_lock:
+            idle = [name for name in self.loaded
+                    if name != self.backend_name
+                    and time.monotonic() - self.backend_used.get(name, 0) >= self.settings.backend_release_after]
+            released = [self.loaded.pop(name) for name in idle]
+        for name, backend in zip(idle, released):
+            try:
+                backends.release(backend)
+            except Exception as e:  # noqa: BLE001 - keep the thread alive
+                log(f"releasing backend {name}: {e}")
+            log(f"backend {name} released after {self.settings.backend_release_after:.0f} s unused")
 
     def set_microphone(self, name):
         """Record from `name` from the next recording on ("" follows the
@@ -534,6 +594,10 @@ class Dictation:
         return build_prompt(intro, self.dictionaries, last, self.context)
 
     def _recognize(self, piece):
+        with self.recognize_lock:
+            return self._recognize_now(piece)
+
+    def _recognize_now(self, piece):
         """The language and the text of a piece.
 
         With several languages, Whisper's guess decides only when it is the
@@ -545,6 +609,7 @@ class Dictation:
         """
         s = self.settings
         backend = self.backend
+        self.backend_used[self.backend_name] = time.monotonic()
         if getattr(backend, "picks_language", False):
             # The model finds the language itself, also when two are mixed;
             # it takes no prompt. One reading, labelled with the main
@@ -626,6 +691,8 @@ def serve(dictation):
     sock = config.SPEECH_SOCKET
     listener = localsocket.Listener(sock)
     log(f"listening on {sock}")
+    # serve-backend from another machine uses the models loaded here.
+    threading.Thread(target=backend_server.serve_loaded, args=(dictation,), daemon=True).start()
     while True:
         conn, cmd = listener.accept()
         cmd = cmd.strip()
@@ -698,8 +765,6 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if sys.argv[1:2] == ["serve-backend"]:
-        from . import backend_server
-
         return backend_server.serve(sys.argv[2] if len(sys.argv) > 2 else "")
     if sys.argv[1:2] == ["compare"]:
         from . import compare

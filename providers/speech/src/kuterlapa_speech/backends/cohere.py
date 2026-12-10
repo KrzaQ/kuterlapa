@@ -17,6 +17,8 @@ How it differs from Whisper:
 - It writes nothing for silence, so the hallucination lists matter less.
 """
 
+from . import free_mlx_cache
+
 DEFAULT_MODEL = "CohereLabs/cohere-transcribe-2.0"
 
 MODE = "clean"
@@ -51,7 +53,11 @@ class Backend:
         if language not in LANGUAGES:
             language = None
         result = self.model.generate(audio, language=language, transcript_mode=MODE)
+        free_mlx_cache()
         return result.text.strip(), 0.0
+
+    def close(self):
+        self.model = None
 
 
 def load(model):

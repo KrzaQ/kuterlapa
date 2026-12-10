@@ -3,6 +3,8 @@
 Install with the extra: kuterlapa-speech[mlx].
 """
 
+from . import free_mlx_cache
+
 DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
 
 
@@ -36,9 +38,13 @@ class Backend:
             condition_on_previous_text=False,
             word_timestamps=True, hallucination_silence_threshold=2.0,
         )
+        free_mlx_cache()
         segments = result.segments or []
         scores = [s.get("avg_logprob", 0.0) for s in segments]
         return result.text.strip(), (sum(scores) / len(scores) if scores else -10.0)
+
+    def close(self):
+        self.model = None
 
 
 def load(model):

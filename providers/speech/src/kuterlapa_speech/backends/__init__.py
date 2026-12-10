@@ -66,6 +66,27 @@ def available(remote=""):
     return names
 
 
+def release(backend):
+    """Give the backend's memory back: its close() (a model drops its
+    weights, a remote backend ends its connection, and so the other
+    machine's process), then MLX's buffers."""
+    close = getattr(backend, "close", None)
+    if close is not None:
+        close()
+    import gc
+    gc.collect()
+    free_mlx_cache()
+
+
+def free_mlx_cache():
+    """MLX keeps freed buffers for reuse, and never gives them back: after
+    an hour of dictation the provider held 4 GB of them next to Cohere's
+    4 GB of weights. Backends call this after each piece."""
+    mx = sys.modules.get("mlx.core")
+    if mx is not None:
+        mx.clear_cache()
+
+
 def model_for(name, settings):
     """The model setting of backend `name`: `cohere_model` for Cohere,
     `model` for the Whisper backends."""
