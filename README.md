@@ -1,11 +1,13 @@
 # Kuterlapa
 
-Control a Mac with your voice and a game controller, with as little typing
-and clicking as possible.
+Control a Mac or a Windows PC with your voice and a game controller, with
+as little typing and clicking as possible.
 
-Kuterlapa is a menu bar app. A controller button starts dictation; local
-Whisper turns speech into text, sentence by sentence, and Kuterlapa types it
-into the active window. Other buttons talk to a language model (Claude
+Kuterlapa is a menu bar app on macOS and a tray app on Windows. A
+controller button starts dictation; a local model (Whisper, or Cohere
+Transcribe 2 on a Mac) turns speech into text, sentence by sentence, and
+Kuterlapa types it into the active window. A computer without a good GPU
+can let another one recognize over SSH. Other buttons talk to a language model (Claude
 through Claude Code, or a local model through pi), edit a draft by voice
 before it is typed, read answers aloud, or send keys and run commands. The
 mapping is a JSON file.
@@ -18,7 +20,8 @@ you answer with a button.
 
 **[See the tour with screenshots](docs/tour.md).**
 
-Status: a personal project, used every day by its first user, on macOS.
+Status: a personal project, used every day by its first user, on macOS
+and Windows.
 
 ## Parts
 
@@ -43,8 +46,11 @@ Three kinds of processes, so each part can be replaced on its own
   the pointer, and shows the overlay and the chat view (WebView2). The
   models see and use the screen through UI Automation.
   A shell for Linux can follow; the core does not change.
-- `providers/speech/`: `kuterlapa-speech`, a speech provider (Python, MLX
-  Whisper). Any program that follows the speech protocol can replace it.
+- `providers/speech/`: `kuterlapa-speech`, a speech provider (Python).
+  Backends: Whisper through MLX or faster-whisper, Cohere Transcribe 2
+  through MLX, or another machine's backend over SSH, which shares the
+  models that machine's provider has loaded. Any program that follows the
+  speech protocol can replace it.
 - `providers/voice/`: `kuterlapa-voice`, a voice provider that reads text aloud
   (`kuterlapa say "…"`). Backends: macOS `say`, any command, or a local
   mlx-audio model that can clone a voice from a reference clip.
@@ -71,6 +77,8 @@ Three kinds of processes, so each part can be replaced on its own
 - `config/`: example settings.
 
 ## Requirements
+
+On macOS (for Windows, see [below](#windows)):
 
 - macOS 14 or later, Apple Silicon (MLX).
 - Xcode command-line tools (Swift 5.10 or later).
@@ -133,8 +141,11 @@ turn on Allow user scripts in the extension's details (for site packs).
 `make install` registers the extension's native host. Bookmark, history
 and profile search and `chrome_open` work without the extension.
 
-Speech and embeddings can run on another machine over SSH: see `backend =
-"remote"` in `config/speech.toml.example` and `config/embed.toml.example`.
+Speech and embeddings can run on another machine over SSH, for example on
+a Mac: see `backend = "remote"` in `config/speech.toml.example` and
+`config/embed.toml.example`. `"remote:cohere"` asks that machine for
+Cohere Transcribe 2 while it dictates with Whisper itself; it loads each
+model once for both.
 
 ## Settings
 

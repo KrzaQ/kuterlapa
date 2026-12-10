@@ -105,9 +105,10 @@ def states(pl):
         "consent": {
             "title": tr("Zgoda", "Permission"),
             "status": tr("Czekam na Twoją decyzję", "Waiting for your decision"),
-            "heading": "send message",
-            "text": tr("Wyślij wiadomość do kontaktu.", "Send a chat message to a contact."),
-            "detail": tr('~/bin/send-message --to Ania "Będę o 10"', '~/bin/send-message --to Alex "I\'ll be there at 10"'),
+            "heading": "iterm type anyway",
+            "text": tr('Nie na wierzchu: iTerm, tab 1.3 "build (ssh)"\ncommand: make test\nseconds: 30',
+                       'Not in front: iTerm, tab 1.3 "build (ssh)"\ncommand: make test\nseconds: 30'),
+            "detail": "",
             "buttons": [{"key": "A", "label": tr("Tak", "Yes"), "tone": "yes"},
                         {"key": "B", "label": tr("Nie", "No"), "tone": "no"}],
             "attention": True,

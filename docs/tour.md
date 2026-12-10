@@ -1,8 +1,10 @@
 # A tour of Kuterlapa
 
-Kuterlapa lets you use a Mac by voice and a game controller. This page
-shows what you see while you use it. The screenshots use made-up example
-content; `make screenshots` takes them again (Kuterlapa must run).
+Kuterlapa lets you use a Mac or a Windows PC by voice and a game
+controller. This page shows what you see while you use it. The screenshots
+come from the Mac and use made-up example content; `make screenshots`
+takes them again (Kuterlapa must run). Windows shows the same overlay and
+chat view; [On Windows](#on-windows) lists what differs there.
 
 Kuterlapa speaks English or Polish: `language` in `config.toml` sets the
 labels, the narrator's short notes and the prompts it gives the models.
@@ -14,8 +16,7 @@ The pictures below are in English; the same pictures in Polish are in
 ### Dictating into a field
 
 X starts dictation into the field in front, X again stops it. Speech
-recognition (Whisper, on the Mac) types the text sentence by sentence while
-you speak. A ends the dictation, waits for its last words and presses
+recognition types the text sentence by sentence while you speak. A ends the dictation, waits for its last words and presses
 Enter. B erases what the dictation typed; during a dictation it only ends
 it, and with nothing to end it presses Escape.
 
@@ -27,6 +28,26 @@ of each piece, and when it is not sure, it reads the piece in both and
 keeps the reading it is surer of. Holding − chooses the microphone: the
 system's input, or one you pin (headphones that connect later do not take
 it over).
+
+### Choosing speech recognition
+
+Two models can recognize speech, and ZL in the options mode (see
+[Modes and the lock](#modes-and-the-lock)) switches between them while
+Kuterlapa runs; a model can do it too (`speech_backend`). **Whisper** uses
+the session's words, the names in the window in front and the text before,
+and on a Mac it runs through MLX. **Cohere Transcribe 2** takes none of
+that, so only `replacements.txt` corrects names it gets wrong, but it reads
+ordinary words better, finds the language itself even inside a sentence
+that mixes two, and drops fillers. The choice stays in `speech.toml`. The
+model not in use leaves memory after five minutes, so switching back
+within them is instant.
+
+A computer without a good GPU can let another one recognize, over SSH: a
+Windows PC records the speech and a Mac reads it. The Mac's speech
+provider does it with the models it has loaded already, so each model is
+in memory once, shared by both computers. `kuterlapa-speech compare` reads
+your saved recordings with another model and shows where it differs from
+what was typed.
 
 ### The draft
 
@@ -55,7 +76,8 @@ Y starts a conversation with a model (Claude through `claude -p`, or a
 local model through `pi`) in the current session. The badge
 **CONVERSATION** says that it is saved in the session's history. Answers
 are Markdown: bold text, lists and code show as such. The title shows the
-session and the model profile; L and ZL switch the profile.
+session and the model profile; left and right in the options mode switch
+the profile.
 
 While the model works, the overlay shows what it does, in small text: each
 tool call with its arguments (⋯ running, ✓ done, ✗ failed), the latest part
@@ -87,9 +109,17 @@ countdown, the shortest recording) are settings.
 
 Models act through tools: programs described by small TOML files, and
 built-in tools that see and use the computer. A tool can ask first. The
-overlay then shows the tool's name large, what it does, the exact command,
-and two large buttons: **A · Yes** and **B · No**. A frame and a sound make
-sure you notice it.
+overlay then shows the tool's name large, where it would act, what the
+model gave it (the command it would type, for example), and two large
+buttons: **A · Yes** and **B · No**. A frame and a sound make sure you
+notice it.
+
+A tool that would type, click or send in a tab or tmux pane you do not
+see always asks, with **Not in front:** and that tab's number and name.
+The models know what you look at: each message carries the application
+in front and what it shows (the terminal tab and the tmux pane behind it,
+or the browser tab and its address), so "do a compact" goes to the
+session you look at, not to the one the model worked in an hour ago.
 
 A model can also ask you itself (`ask_user`): yes or no, or one of a few
 options. Options stand one under another; the d-pad's up and down move the
@@ -120,6 +150,22 @@ microphone.
 A model can also say something aloud itself (`narrator_say`), with the
 chosen voice or once with another one, and style tags such as `[whisper]`
 or `[excited]` before a sentence change how it sounds.
+
+### Modes and the lock
+
+L switches the controller between three modes, and a short notice in the
+top right corner says which one is on. **General** is the mapping above.
+**Application** changes a few buttons for the program in front, for
+example tabs in the terminal or the browser. **Options** holds what you
+need less often: the model profile, the last answer, token statistics and
+speech recognition. Each mode changes only its own buttons; the others
+keep working.
+
+Holding Share locks the controller: no button works and the sticks move
+nothing until you hold Share again, so the controller can lie on the desk
+or in your lap. It also locks itself after five minutes without use
+(`lock_after` under `[controller]` in `config.toml`), but never during a dictation. A button
+pressed while it is locked shows a notice.
 
 ### The help
 
@@ -176,6 +222,10 @@ in the wrong place.
   A pack is a folder with `site.json` and page scripts; your own go in
   `~/.config/kuterlapa/sites/`. The model's tool list stays the same for
   every site.
+- **What you see.** Each message carries the application in front and
+  what it shows. Tab and pane numbers come only from a list made in the
+  same answer, and a tool that would act in a tab or pane you do not see
+  asks you first.
 - **iTerm and tmux.** Read and run in the tab you see. A command goes only
   into a tab with a shell; a tab with Claude Code, tmux or another program
   needs `iterm_type_anyway`, which asks you first. tmux sessions, here or
@@ -213,3 +263,21 @@ tokens and the seconds. After the answer, its work stays folded above it;
 a click opens it. An answer that did not come, because you cancelled it or
 an error stopped it, stays in the history with the tool calls made before,
 and the next question gives them to the model too.
+
+## On Windows
+
+Kuterlapa on Windows is a tray app with the same core, overlay, chat view,
+models and tools. What differs:
+
+- **The terminal.** Windows Terminal takes iTerm's place, through UI
+  Automation; the terminal on the current virtual desktop comes first.
+  tmux "here" is tmux in WSL, and tmux on other hosts works as on the Mac.
+- **Chrome.** The Chrome tools work through Kuterlapa's Chrome extension,
+  which you load once in each Chrome profile (see the README). Bookmark,
+  history and profile search work without it.
+- **Speech.** Whisper runs through faster-whisper, or a Mac recognizes
+  over SSH (see [Choosing speech recognition](#choosing-speech-recognition)).
+- **The D-pad.** Left and right move between virtual desktops in the
+  example mapping (`config/windows/`).
+- **Administrators.** Windows keeps programs that run as administrator out
+  of reach of Kuterlapa, which runs without those rights.
