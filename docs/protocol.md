@@ -96,6 +96,7 @@ mapping works on both systems, and `win` is the Windows key. Key names: letters,
 | `start-auto` | Start a recording that ends by itself after a pause (3 s of silence, not before 10 s from the start; see `speech.toml`). |
 | `cancel` | Stop recording. Drop the text not sent yet. |
 | `finish` | Stop recording and answer only after the last text is sent: `stopped`, or `idle` if there was no recording. |
+| `private [on\|off\|toggle]` | Private mode: speech is still recognized, but no recording or its text is saved, and the log leaves out what was said. Answers `on` or `off`. kuterlapa-speech keeps it after a restart. |
 | `backends` | The recognition backends, as JSON: `{"active": "mlx", "available": ["mlx", "cohere"]}`. |
 | `backend <name>` | Recognize with this backend from now on, and keep it (kuterlapa-speech writes it to `speech.toml`). Answers `ok` once the model is loaded, or `error: …`. |
 

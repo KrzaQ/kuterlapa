@@ -26,6 +26,10 @@ line per connection:
              recognize with this backend from now on (mlx, cohere, ...),
              and write it to speech.toml; answers "ok" once the model is
              loaded, or "error: ..."
+    private [on|off|toggle]
+             private mode: recognition works, but no recording or its text
+             is saved, and the log leaves out what was said; answers "on"
+             or "off". Kept in ~/.local/state/kuterlapa/speech-private.
     microphone <name>
              record from this microphone from now on; without a name,
              follow the system's default input again. The choice is kept
@@ -102,6 +106,9 @@ def tell_core(line):
 
 # The user's choice of microphone: a name, or empty to follow the system.
 MICROPHONE_FILE = config.STATE / "microphone"
+# Private mode: "on" in this file. Recognition works as always, but no
+# recording or its text is saved, and the log leaves out what was said.
+PRIVATE_FILE = config.STATE / "speech-private"
 
 
 def inputs():
@@ -226,6 +233,10 @@ class Dictation:
         self.recorded = []
         self.texts = []
         self.wav = None
+        try:
+            self.private = PRIVATE_FILE.read_text(encoding="utf-8").strip() == "on"
+        except OSError:
+            self.private = False
         self.last_text = ""
         self.last_language = None
         self.cancelled = False
@@ -432,6 +443,17 @@ class Dictation:
                 log(f"releasing backend {name}: {e}")
             log(f"backend {name} released after {self.settings.backend_release_after:.0f} s unused")
 
+    def set_private(self, how):
+        """Private mode: "on", "off", "toggle", or "" for no change. Kept in
+        PRIVATE_FILE, so that it stays after a restart. Returns "on" or
+        "off"."""
+        if how in ("on", "off", "toggle"):
+            self.private = (not self.private) if how == "toggle" else how == "on"
+            PRIVATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            PRIVATE_FILE.write_text(("on" if self.private else "off") + "\n", encoding="utf-8")
+            log(f"private mode {'on: recordings are not saved' if self.private else 'off'}")
+        return "on" if self.private else "off"
+
     def set_microphone(self, name):
         """Record from `name` from the next recording on ("" follows the
         system). An open stream closes now, unless it records."""
@@ -498,7 +520,6 @@ class Dictation:
         if hasattr(self.backend, "prepare"):
             self.backend.prepare()
         day = Path(self.settings.recordings) / f"{datetime.date.today():%Y-%m-%d}"
-        day.mkdir(parents=True, exist_ok=True)
         self.wav = day / f"{datetime.datetime.now():%H%M%S}.wav"
         self.frames, self.pieces = queue.Queue(), queue.Queue()
         self.recorded, self.texts = [], []
@@ -527,7 +548,7 @@ class Dictation:
         for w in self.workers:
             w.start()
         play(self.settings.sound_start)
-        log(f"recording {self.wav.name}")
+        log("recording (private: not saved)" if self.private else f"recording {self.wav.name}")
 
     def _stop(self, cancelled=False):
         self.cancelled = cancelled
@@ -654,9 +675,12 @@ class Dictation:
                         tell_core(f"note No connection to speech recognition ({e})")
                 continue
             text = clean(raw, session_replacements(s), language or "")
-            log(f"{len(piece) / RATE:.1f}s audio, {time.time() - t:.2f}s, {language or 'auto'}: {raw}")
-            if text != raw:
-                log(f"  cleaned: {text}")
+            if self.private:
+                log(f"{len(piece) / RATE:.1f}s audio, {time.time() - t:.2f}s, {language or 'auto'}: (private)")
+            else:
+                log(f"{len(piece) / RATE:.1f}s audio, {time.time() - t:.2f}s, {language or 'auto'}: {raw}")
+                if text != raw:
+                    log(f"  cleaned: {text}")
             if not text or self.cancelled:
                 continue
             self.texts.append(text)
@@ -677,6 +701,11 @@ class Dictation:
             w.join()
         if not self.recorded:
             return
+        if self.private:
+            # Also when private mode began during the recording.
+            self.recorded, self.texts = [], []
+            return
+        self.wav.parent.mkdir(parents=True, exist_ok=True)
         audio = np.concatenate(self.recorded)
         with wave.open(str(self.wav), "wb") as f:
             f.setnchannels(1)
@@ -707,6 +736,14 @@ def serve(dictation):
                     conn.sendall((dictation.devices() + "\n").encode())
                 except Exception as e:  # noqa: BLE001 - answer with the error
                     conn.sendall(f"error: {e}\n".encode())
+            continue
+        if cmd == "private" or cmd.startswith("private "):
+            how = cmd[len("private"):].strip()
+            with conn:
+                if how not in ("", "on", "off", "toggle"):
+                    conn.sendall(b"error: private on, off or toggle\n")
+                else:
+                    conn.sendall((dictation.set_private(how) + "\n").encode())
             continue
         if cmd == "backends":
             with conn:
