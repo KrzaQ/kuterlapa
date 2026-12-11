@@ -130,6 +130,17 @@ pub fn run(args: &[String]) -> Result<()> {
                     } },
                 }));
                 list.push(json!({
+                    "name": "speech_private",
+                    "description": "Private mode of speech recognition: speech is still recognized and typed, \
+                                    but no recording or its text is saved, and the log leaves out what was said. \
+                                    Without `on`: whether it is on. Use it when the user asks for private mode \
+                                    or to stop saving recordings, or to save them again. It does not touch the \
+                                    chat history.",
+                    "inputSchema": { "type": "object", "properties": {
+                        "on": { "type": "boolean", "description": "true: private mode on; false: off; leave it out to ask" },
+                    } },
+                }));
+                list.push(json!({
                     "name": "narrator_say",
                     "description": "Say a text aloud now, through the narrator's speakers: with the chosen \
                                     voice, or once with another (narrator_voice lists them; the chosen one \
@@ -354,6 +365,22 @@ fn call_tool(tools: &[Tool], params: &Value, session: &str) -> Value {
         };
         let ok = answer == "ok";
         return result(if ok { "Said it aloud.".into() } else { answer }, ok);
+    }
+    if name == "speech_private" {
+        let how = match arguments.get("on").and_then(Value::as_bool) {
+            Some(true) => "on",
+            Some(false) => "off",
+            None => "",
+        };
+        return match crate::speech::set_private(how) {
+            Ok(on) => {
+                if !how.is_empty() {
+                    crate::shell::toast(crate::speech::private_note(on), if on { "lock.fill" } else { "lock.open" }, 2.5);
+                }
+                result(format!("Private mode is {}.", if on { "on: recordings are not saved" } else { "off: recordings are saved" }), true)
+            }
+            Err(e) => result(format!("error: {e}"), false),
+        };
     }
     if name == "speech_backend" {
         let text = match arguments.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) {

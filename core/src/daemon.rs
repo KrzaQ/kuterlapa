@@ -356,6 +356,13 @@ fn act(state: &Arc<State>, button: &str) -> String {
             });
             "ok".into()
         }
+        Action::SpeechPrivate => {
+            match crate::speech::set_private("toggle") {
+                Ok(on) => shell::toast(crate::speech::private_note(on), if on { "lock.fill" } else { "lock.open" }, 2.5),
+                Err(e) => shell::toast(&format!("{}: {e}", crate::ui::tr("Tryb prywatny", "Private mode")), "exclamationmark.triangle", 3.0),
+            }
+            "ok".into()
+        }
         Action::SpeechBackend => {
             // The question waits for the d-pad and A, so it runs on its own.
             in_background(state, |state| {

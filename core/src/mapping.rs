@@ -84,6 +84,9 @@ pub enum Action {
     NarratorVoice,
     /// Choose what recognizes speech: Whisper or Cohere Transcribe.
     SpeechBackend,
+    /// Private mode on or off: speech is recognized, but no recording or
+    /// its text is saved.
+    SpeechPrivate,
 }
 
 impl Action {
@@ -106,6 +109,7 @@ impl Action {
             "microphone" => return Some(Action::Microphone),
             "narrator-voice" => return Some(Action::NarratorVoice),
             "speech-backend" => return Some(Action::SpeechBackend),
+            "speech-private" => return Some(Action::SpeechPrivate),
             _ => {}
         }
         if spec == "draft" {

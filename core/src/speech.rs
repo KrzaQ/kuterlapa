@@ -10,6 +10,44 @@ pub fn supervise(command: Vec<String>) {
     provider::supervise("speech", command);
 }
 
+/// Whether private mode is on: the speech provider then saves no
+/// recording or its text (its "private" request; the state file it keeps).
+pub fn private() -> bool {
+    std::fs::read_to_string(paths::state_dir().join("speech-private")).is_ok_and(|s| s.trim() == "on")
+}
+
+/// Turns private mode on or off ("on", "off", "toggle"). Returns a note for
+/// the user, or an error.
+pub fn set_private(how: &str) -> Result<bool, String> {
+    match send(&format!("private {how}")).as_str() {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        other => Err(other.to_string()),
+    }
+}
+
+/// The note when private mode changes.
+pub fn private_note(on: bool) -> &'static str {
+    if on {
+        crate::ui::tr("Tryb prywatny: nagrania nie są zapisywane", "Private mode: recordings are not saved")
+    } else {
+        crate::ui::tr("Tryb prywatny wyłączony: nagrania znów są zapisywane", "Private mode off: recordings are saved again")
+    }
+}
+
+/// "Słucham…", with the microphone when the user chose one (then the
+/// system's default input is not what records), and a lock in private mode.
+pub fn listening() -> String {
+    let mut text = crate::ui::tr("Słucham…", "Listening…").to_string();
+    if private() {
+        text.push_str(crate::ui::tr(" · 🔒 prywatnie", " · 🔒 private"));
+    }
+    if let Some(name) = crate::microphone::chosen() {
+        text.push_str(&format!(" · 🎙 {name}"));
+    }
+    text
+}
+
 /// Sends a request ("toggle", "cancel", "finish", "status").
 pub fn send(request: &str) -> String {
     provider::send("speech", &paths::speech_socket(), request)

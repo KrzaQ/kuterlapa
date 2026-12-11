@@ -339,6 +339,15 @@ fn describe(action: &Action) -> (Group, String, String) {
             tr("głos lektora", "narrator voice"),
             tr("wybierz głos lektora (↑ ↓, A wybiera)", "choose the narrator voice (↑ ↓, A chooses)").into(),
         ),
+        Action::SpeechPrivate => (
+            Model,
+            tr("tryb prywatny", "private mode"),
+            tr(
+                "włącz albo wyłącz tryb prywatny: mowa jest rozpoznawana, ale nagrania nie są zapisywane",
+                "private mode on or off: speech is recognized, but recordings are not saved",
+            )
+            .into(),
+        ),
         Action::SpeechBackend => (
             Model,
             tr("rozpoznawanie mowy", "speech recognition"),

@@ -193,6 +193,8 @@ All in `~/.config/kuterlapa/`:
   `voices`),
   `"speech-backend"` (choose what recognizes speech: Whisper or Cohere
   Transcribe 2; it stays in `speech.toml`),
+  `"speech-private"` (private mode on or off: speech is recognized, but
+  recordings and their text are not saved),
   `"previous-profile"`, `"mode"`, `"lock"` (lock the controller: only this action works and the sticks move nothing, until it runs again; Share hold in the example), `"click"`, `"double-click"`, `"right-click"`, a key combination
   (`"Return"`, `"ctrl+Left"`), `"speech:toggle"`, `"erase-dictation|Escape"`
   (erase the text of the last dictation; during a dictation, only end it;

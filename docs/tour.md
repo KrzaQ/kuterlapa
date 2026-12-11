@@ -49,6 +49,14 @@ in memory once, shared by both computers. `kuterlapa-speech compare` reads
 your saved recordings with another model and shows where it differs from
 what was typed.
 
+Kuterlapa saves each recording and its text, so that you can compare
+models later. **Private mode** stops that: speech is still recognized and
+typed, but nothing is saved, and the log leaves out what you said.
+**Listening…** then shows a lock. ZR in the options mode turns it on and
+off, and so does a model when you ask it (`speech_private`). It stays on
+after a restart. The chat history keeps conversations with a model as
+before.
+
 ### The draft
 
 ![A draft with the instructions so far](screenshots/draft.png)
@@ -157,8 +165,8 @@ L switches the controller between three modes, and a short notice in the
 top right corner says which one is on. **General** is the mapping above.
 **Application** changes a few buttons for the program in front, for
 example tabs in the terminal or the browser. **Options** holds what you
-need less often: the model profile, the last answer, token statistics and
-speech recognition. Each mode changes only its own buttons; the others
+need less often: the model profile, the last answer, token statistics,
+speech recognition and private mode. Each mode changes only its own buttons; the others
 keep working.
 
 Holding Share locks the controller: no button works and the sticks move

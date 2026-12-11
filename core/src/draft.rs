@@ -436,12 +436,7 @@ fn short(text: &str, count: usize) -> String {
     }
 }
 
-/// "Słucham…", with the microphone when the user chose one: then the
-/// system's default input is not what records.
+/// "Słucham…": see `speech::listening`.
 fn listening() -> String {
-    let word = crate::ui::tr("Słucham…", "Listening…");
-    match crate::microphone::chosen() {
-        Some(name) => format!("{word} · 🎙 {name}"),
-        None => word.into(),
-    }
+    crate::speech::listening()
 }
