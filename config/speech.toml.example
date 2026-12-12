@@ -61,6 +61,12 @@ microphone_idle_close = 30
 # instant. The one in use always stays. 0 keeps every loaded backend.
 backend_release_after = 300
 
+# Never use the network. Models then load only from local folders, or from
+# what Hugging Face's cache holds already (a model named by its id is not
+# downloaded), and no telemetry is sent. Keep it off for the first start
+# with a model id, which downloads the model.
+offline = false
+
 # A chat message (Y) sends itself after a pause: after `auto_finish`
 # seconds of silence, but never before `auto_finish_min` seconds from the
 # start of the recording. After `countdown_after` seconds of silence the

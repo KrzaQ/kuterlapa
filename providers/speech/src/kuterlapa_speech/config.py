@@ -83,6 +83,11 @@ class Settings:
     # seconds without use (Cohere holds 4 GB, Whisper 1.6 GB), and loads
     # again when it is chosen. The one in use always stays. 0 keeps all.
     backend_release_after: float = 300.0
+    # Never use the network: models come only from local folders or from
+    # what Hugging Face's cache holds already, and its libraries send no
+    # telemetry. A model named by its id that is not in the cache then
+    # fails to load instead of being downloaded.
+    offline: bool = False
     # A recording started with "start-auto" (a chat message) ends by itself
     # after this much silence following speech. After `countdown_after`
     # seconds of silence the core shows a countdown.
@@ -126,7 +131,18 @@ def load():
         elif isinstance(value, list):
             value = [os.path.expanduser(v) if isinstance(v, str) else v for v in value]
         setattr(settings, key, value)
+    if settings.offline:
+        go_offline()
     return settings
+
+
+def go_offline():
+    """Tell Hugging Face's libraries to stay off the network. They read
+    these when they are imported, and the backends import them only when
+    they load a model, after this."""
+    for name in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE",
+                 "HF_HUB_DISABLE_TELEMETRY", "HF_HUB_DISABLE_IMPLICIT_TOKEN"):
+        os.environ[name] = "1"
 
 
 def save_backend(name):
